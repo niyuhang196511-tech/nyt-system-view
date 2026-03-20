@@ -7,7 +7,12 @@ import { useRouter } from 'vue-router';
 
 import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
-import { resetAllStores, useAccessStore, useUserStore } from '@vben/stores';
+import {
+  resetAllStores,
+  useAccessStore,
+  useCompanyStore,
+  useUserStore,
+} from '@vben/stores';
 
 import { notification } from 'ant-design-vue';
 import { defineStore } from 'pinia';
@@ -25,6 +30,7 @@ import { $t } from '#/locales';
 export const useAuthStore = defineStore('auth', () => {
   const accessStore = useAccessStore();
   const userStore = useUserStore();
+  const companyStore = useCompanyStore();
   const router = useRouter();
 
   const loginLoading = ref(false);
@@ -147,6 +153,7 @@ export const useAuthStore = defineStore('auth', () => {
     // accessStore
     accessStore.setAccessMenus(authPermissionInfo.menus);
     accessStore.setAccessCodes(authPermissionInfo.permissions);
+    companyStore.setCompanyInfo(authPermissionInfo.company);
     return authPermissionInfo;
   }
 

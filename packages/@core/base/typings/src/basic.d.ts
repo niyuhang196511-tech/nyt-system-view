@@ -30,6 +30,28 @@ interface BasicUserInfo {
   username: string;
 }
 
+interface CompanyInfo {
+  /**
+   * 公司编码
+   */
+  companyCode: string;
+  /**
+   * 公司名称
+   */
+  companyName: string;
+  /**
+   * 公司ID
+   */
+  id: number;
+}
+
 type ClassType = Array<object | string> | object | string;
 
-export type { BasicOption, BasicUserInfo, ClassType, SelectOption, TabOption };
+export type {
+  BasicOption,
+  BasicUserInfo,
+  ClassType,
+  CompanyInfo,
+  SelectOption,
+  TabOption,
+};

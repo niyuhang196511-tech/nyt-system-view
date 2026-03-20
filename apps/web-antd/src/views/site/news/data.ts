@@ -236,16 +236,7 @@ export function useModelFormSchema(): VbenFormSchema[] {
         valueField: 'name',
         placeholder: '请选择标签',
         allowClear: true,
-        showSearch: true,
-        mode: 'multiple',
-        allowCreate: true,
-        createOption: (searchTerm: string) => {
-          searchTerm = searchTerm.trim();
-          if (searchTerm) {
-            return { label: searchTerm, value: searchTerm };
-          }
-          return null;
-        },
+        mode: 'tags',
       },
       rules: 'required',
     },

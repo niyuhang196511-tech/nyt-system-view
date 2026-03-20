@@ -23,6 +23,7 @@ const SYSTEM_DICT = {
   SYSTEM_MAIL_SEND_STATUS: 'system_mail_send_status',
   SYSTEM_NOTIFY_TEMPLATE_TYPE: 'system_notify_template_type',
   SYSTEM_SOCIAL_TYPE: 'system_social_type',
+  SYSTEM_BUSINESS_SCOPE: 'system_business_scope',
 } as const;
 
 /** ========== INFRA - 基础设施模块 ========== */
@@ -181,6 +182,11 @@ const SITE_DICT = {
   SITE_NEWS_TOP: 'site_news_top', // 新闻置顶状态
 } as const;
 
+/** ========== Company - 公司管理模块 ========== */
+const COMPANY_DICT = {
+  COMPANY_ORDER_PREFIX_TYPE: 'company_order_prefix_type',
+  COMPANY_COOPERATION_STATUS: 'company_cooperation_status',
+} as const;
 /** 字典类型枚举 - 统一导出 */
 const DICT_TYPE = {
   ...AI_DICT,
@@ -196,6 +202,7 @@ const DICT_TYPE = {
   ...SYSTEM_DICT,
   ...SITE_DICT,
   ...COMMON_DICT,
+  ...COMPANY_DICT,
 } as const;
 
 export { DICT_TYPE };

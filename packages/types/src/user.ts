@@ -1,4 +1,8 @@
-import type { AppRouteRecordRaw, BasicUserInfo } from '@vben-core/typings';
+import type {
+  AppRouteRecordRaw,
+  BasicUserInfo,
+  CompanyInfo,
+} from '@vben-core/typings';
 
 /** 用户信息 */
 interface UserInfo extends BasicUserInfo {
@@ -14,6 +18,7 @@ interface AuthPermissionInfo {
   roles: string[];
   permissions: string[];
   menus: AppRouteRecordRaw[];
+  company: CompanyInfo;
 }
 
 export type { AuthPermissionInfo, UserInfo };
