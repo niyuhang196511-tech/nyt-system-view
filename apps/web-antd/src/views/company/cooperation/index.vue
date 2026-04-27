@@ -3,18 +3,19 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { CompanyCooperationApi } from '#/api/company/cooperation';
 
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 
-import { confirm, Page, useVbenModal } from '@vben/common-ui';
-import { downloadFileFromBlobPart, isEmpty } from '@vben/utils';
+import { Page, useVbenModal } from '@vben/common-ui';
+import { downloadFileFromBlobPart } from '@vben/utils';
 
 import { message } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
-  deleteCooperation,
-  deleteCooperationList,
   exportCooperation,
   getCooperationPage,
+  reapplyCooperation,
+  terminateCooperation,
 } from '#/api/company/cooperation';
 import { $t } from '#/locales';
 
@@ -41,32 +42,30 @@ function handleEdit(row: CompanyCooperationApi.Cooperation) {
   formModalApi.setData(row).open();
 }
 
-/** 删除合作企业 */
-async function handleDelete(row: CompanyCooperationApi.Cooperation) {
+/** 解除合作 */
+async function handleTerminate(row: CompanyCooperationApi.Cooperation) {
   const hideLoading = message.loading({
-    content: $t('ui.actionMessage.deleting', [row.id]),
+    content: '正在解除合作...',
     duration: 0,
   });
   try {
-    await deleteCooperation(row.id!);
-    message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
+    await terminateCooperation(row.id!);
+    message.success('解除合作成功');
     handleRefresh();
   } finally {
     hideLoading();
   }
 }
 
-/** 批量删除合作企业 */
-async function handleDeleteBatch() {
-  await confirm($t('ui.actionMessage.deleteBatchConfirm'));
+/** 重新申请合作 */
+async function handleReapply(row: CompanyCooperationApi.Cooperation) {
   const hideLoading = message.loading({
-    content: $t('ui.actionMessage.deletingBatch'),
+    content: '正在重新申请...',
     duration: 0,
   });
   try {
-    await deleteCooperationList(checkedIds.value);
-    checkedIds.value = [];
-    message.success($t('ui.actionMessage.deleteSuccess'));
+    await reapplyCooperation(row.id!);
+    message.success('重新申请成功，等待对方确认');
     handleRefresh();
   } finally {
     hideLoading();
@@ -121,6 +120,13 @@ const [Grid, gridApi] = useVbenVxeGrid({
     checkboxChange: handleRowCheckboxChange,
   },
 });
+
+const router = useRouter();
+const handleEditBussinessScope = (row: CompanyCooperationApi.Cooperation) => {
+  router.push(
+    `/company/cooperation-business-scope?companyId=${row.cooperationCompanyId}`,
+  );
+};
 </script>
 
 <template>
@@ -144,15 +150,6 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['company:cooperation:export'],
               onClick: handleExport,
             },
-            {
-              label: $t('ui.actionTitle.deleteBatch'),
-              type: 'primary',
-              danger: true,
-              icon: ACTION_ICON.DELETE,
-              auth: ['company:cooperation:delete'],
-              disabled: isEmpty(checkedIds),
-              onClick: handleDeleteBatch,
-            },
           ]"
         />
       </template>
@@ -160,21 +157,39 @@ const [Grid, gridApi] = useVbenVxeGrid({
         <TableAction
           :actions="[
             {
+              label: '经营范围',
+              type: 'link',
+              icon: ACTION_ICON.EDIT,
+              auth: ['company:cooperation:update'],
+              ifShow: () => row.status === 1,
+              onClick: handleEditBussinessScope.bind(null, row),
+            },
+            {
               label: $t('common.edit'),
               type: 'link',
               icon: ACTION_ICON.EDIT,
               auth: ['company:cooperation:update'],
+              ifShow: () => row.status === 1,
               onClick: handleEdit.bind(null, row),
             },
             {
-              label: $t('common.delete'),
+              label: '重新申请',
+              type: 'link',
+              ifShow: () => row.status === 2 || row.status === 3,
+              popConfirm: {
+                title: `确认要重新申请与「${row.cooperationCompanyName}」的合作关系吗？`,
+                confirm: handleReapply.bind(null, row),
+              },
+            },
+            {
+              label: '解除合作',
               type: 'link',
               danger: true,
-              icon: ACTION_ICON.DELETE,
-              auth: ['company:cooperation:delete'],
+              auth: ['company:cooperation:create'],
+              ifShow: () => row.status === 1,
               popConfirm: {
-                title: $t('ui.actionMessage.deleteConfirm', [row.id]),
-                confirm: handleDelete.bind(null, row),
+                title: `确认要解除与「${row.cooperationCompanyName}」的合作关系吗？`,
+                confirm: handleTerminate.bind(null, row),
               },
             },
           ]"

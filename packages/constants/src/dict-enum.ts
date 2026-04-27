@@ -186,6 +186,7 @@ const SITE_DICT = {
 const COMPANY_DICT = {
   COMPANY_ORDER_PREFIX_TYPE: 'company_order_prefix_type',
   COMPANY_COOPERATION_STATUS: 'company_cooperation_status',
+  COMPANY_COOPERATION_MESSAGE_TYPE: 'company_cooperation_message_type',
 } as const;
 /** 字典类型枚举 - 统一导出 */
 const DICT_TYPE = {

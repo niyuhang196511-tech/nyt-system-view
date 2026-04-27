@@ -7,10 +7,15 @@ import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { getAreaTree } from '#/api/system/area';
 
 import { useGridColumns } from './data';
+import AddressParser from './modules/address-parser.vue';
 import Form from './modules/form.vue';
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
+  destroyOnClose: true,
+});
+const [AddressParserModal, addressParserModalApi] = useVbenModal({
+  connectedComponent: AddressParser,
   destroyOnClose: true,
 });
 
@@ -22,6 +27,10 @@ function handleRefresh() {
 /** 查询 IP */
 function handleQueryIp() {
   formModalApi.setData(null).open();
+}
+
+function handleAddressParser() {
+  addressParserModalApi.setData(null).open();
 }
 
 const [Grid, gridApi] = useVbenVxeGrid({
@@ -61,6 +70,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     </template>
 
     <FormModal @success="handleRefresh" />
+    <AddressParserModal />
     <Grid table-title="地区列表">
       <template #toolbar-tools>
         <TableAction
@@ -70,6 +80,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'primary',
               icon: ACTION_ICON.SEARCH,
               onClick: handleQueryIp,
+            },
+            {
+              label: '地址解析',
+              type: 'primary',
+              icon: ACTION_ICON.SEARCH,
+              onClick: handleAddressParser,
             },
           ]"
         />

@@ -17,6 +17,7 @@ export namespace SystemCompanyApi {
     companySeal: string; // 公章
     registrationCertificate: string; // 备案凭证
     businessPermits: string; // 经营许可证
+    roleId: number; // 角色ID
   }
 }
 

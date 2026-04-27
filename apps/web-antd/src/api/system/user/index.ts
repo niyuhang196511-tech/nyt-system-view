@@ -87,4 +87,13 @@ export function getSimpleUserList() {
   return requestClient.get<SystemUserApi.User[]>('/system/user/simple-list');
 }
 
-expp
+/**
+ * 获取指定部门的用户精简信息列表
+ * @param deptId 部门ID
+ * @returns 用户精简信息列表
+ */
+export function getSimpleUserListByDept(deptId: number) {
+  return requestClient.get<SystemUserApi.User[]>(
+    `/system/user/simple-list-dept?deptId=${deptId}`,
+  );
+}

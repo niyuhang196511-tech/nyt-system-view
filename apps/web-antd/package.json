@@ -53,7 +53,9 @@
     "cropperjs": "catalog:",
     "dayjs": "catalog:",
     "diagram-js": "catalog:",
+    "docx": "^9.6.1",
     "fast-xml-parser": "catalog:",
+    "file-saver": "^2.0.5",
     "highlight.js": "catalog:",
     "pinia": "catalog:",
     "steady-xml": "catalog:",
@@ -62,5 +64,8 @@
     "vue-dompurify-html": "catalog:",
     "vue-router": "catalog:",
     "vue3-signature": "catalog:"
+  },
+  "devDependencies": {
+    "@types/file-saver": "^2.0.7"
   }
 }

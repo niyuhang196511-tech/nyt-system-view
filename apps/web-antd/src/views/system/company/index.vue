@@ -11,7 +11,6 @@ import { message } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
-  deleteCompany,
   deleteCompanyList,
   exportCompany,
   getCompanyPage,
@@ -42,19 +41,19 @@ function handleEdit(row: SystemCompanyApi.Company) {
 }
 
 /** 删除公司信息 */
-async function handleDelete(row: SystemCompanyApi.Company) {
-  const hideLoading = message.loading({
-    content: $t('ui.actionMessage.deleting', [row.id]),
-    duration: 0,
-  });
-  try {
-    await deleteCompany(row.id!);
-    message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
-    handleRefresh();
-  } finally {
-    hideLoading();
-  }
-}
+// async function handleDelete(row: SystemCompanyApi.Company) {
+//   const hideLoading = message.loading({
+//     content: $t('ui.actionMessage.deleting', [row.id]),
+//     duration: 0,
+//   });
+//   try {
+//     await deleteCompany(row.id!);
+//     message.success($t('ui.actionMessage.deleteSuccess', [row.id]));
+//     handleRefresh();
+//   } finally {
+//     hideLoading();
+//   }
+// }
 
 /** 批量删除公司信息 */
 async function handleDeleteBatch() {
@@ -166,17 +165,17 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['system:company:update'],
               onClick: handleEdit.bind(null, row),
             },
-            {
-              label: $t('common.delete'),
-              type: 'link',
-              danger: true,
-              icon: ACTION_ICON.DELETE,
-              auth: ['system:company:delete'],
-              popConfirm: {
-                title: $t('ui.actionMessage.deleteConfirm', [row.id]),
-                confirm: handleDelete.bind(null, row),
-              },
-            },
+            // {
+            //   label: $t('common.delete'),
+            //   type: 'link',
+            //   danger: true,
+            //   icon: ACTION_ICON.DELETE,
+            //   auth: ['system:company:delete'],
+            //   popConfirm: {
+            //     title: $t('ui.actionMessage.deleteConfirm', [row.id]),
+            //     confirm: handleDelete.bind(null, row),
+            //   },
+            // },
           ]"
         />
       </template>

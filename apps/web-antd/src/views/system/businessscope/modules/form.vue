@@ -8,7 +8,11 @@ import { useVbenModal } from '@vben/common-ui';
 import { message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
-import { createBusinessScope, getBusinessScope, updateBusinessScope } from '#/api/system/businessscope';
+import {
+  createBusinessScope,
+  getBusinessScope,
+  updateBusinessScope,
+} from '#/api/system/businessscope';
 import { $t } from '#/locales';
 
 import { useFormSchema } from '../data';
@@ -42,9 +46,12 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     // 提交表单
-    const data = (await formApi.getValues()) as SystemBusinessScopeApi.BusinessScope;
+    const data =
+      (await formApi.getValues()) as SystemBusinessScopeApi.BusinessScope;
     try {
-      await (formData.value?.id ? updateBusinessScope(data) : createBusinessScope(data));
+      await (formData.value?.id
+        ? updateBusinessScope(data)
+        : createBusinessScope(data));
       // 关闭并提示
       await modalApi.close();
       emit('success');

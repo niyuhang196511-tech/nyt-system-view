@@ -8,7 +8,11 @@ import { useVbenModal } from '@vben/common-ui';
 import { message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
-import { createOrderPrefix, getOrderPrefix, updateOrderPrefix } from '#/api/company/orderprefix';
+import {
+  createOrderPrefix,
+  getOrderPrefix,
+  updateOrderPrefix,
+} from '#/api/company/orderprefix';
 import { $t } from '#/locales';
 
 import { useFormSchema } from '../data';
@@ -42,9 +46,12 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     // 提交表单
-    const data = (await formApi.getValues()) as CompanyOrderPrefixApi.OrderPrefix;
+    const data =
+      (await formApi.getValues()) as CompanyOrderPrefixApi.OrderPrefix;
     try {
-      await (formData.value?.id ? updateOrderPrefix(data) : createOrderPrefix(data));
+      await (formData.value?.id
+        ? updateOrderPrefix(data)
+        : createOrderPrefix(data));
       // 关闭并提示
       await modalApi.close();
       emit('success');

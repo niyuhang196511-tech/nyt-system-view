@@ -2,6 +2,7 @@ import { requestClient } from '#/api/request';
 
 export namespace CompanyBusinessScopeApi {
   export interface BusinessScope {
+    companyId?: number;
     businessScopeIds: number[];
   }
 }
@@ -23,8 +24,13 @@ export function updateBusinessScope(
  * 获取企业经营范围
  * @returns
  */
-export function getBusinessScope() {
+export function getBusinessScope(companyId?: number) {
   return requestClient.get<CompanyBusinessScopeApi.BusinessScope>(
     `${BASE_URL}`,
+    {
+      params: {
+        companyId,
+      },
+    },
   );
 }

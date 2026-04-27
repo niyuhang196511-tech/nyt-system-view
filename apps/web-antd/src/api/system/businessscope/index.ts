@@ -6,8 +6,8 @@ export namespace SystemBusinessScopeApi {
   /** 经营范围信息 */
   export interface BusinessScope {
     id: number; // 公司id
-    managementCategory?: number; // 管理类别
-    productCategory?: string; // 产品类别
+    managementCategory: number; // 管理类别
+    productCategory: string; // 产品类别
     description: string; // 类别描述
     remark: string; // 类别备注
   }

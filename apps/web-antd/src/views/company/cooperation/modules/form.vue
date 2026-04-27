@@ -8,7 +8,11 @@ import { useVbenModal } from '@vben/common-ui';
 import { message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
-import { createCooperation, getCooperation, updateCooperation } from '#/api/company/cooperation';
+import {
+  createCooperation,
+  getCooperation,
+  updateCooperation,
+} from '#/api/company/cooperation';
 import { $t } from '#/locales';
 
 import { useFormSchema } from '../data';
@@ -42,9 +46,12 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     // 提交表单
-    const data = (await formApi.getValues()) as CompanyCooperationApi.Cooperation;
+    const data =
+      (await formApi.getValues()) as CompanyCooperationApi.Cooperation;
     try {
-      await (formData.value?.id ? updateCooperation(data) : createCooperation(data));
+      await (formData.value?.id
+        ? updateCooperation(data)
+        : createCooperation(data));
       // 关闭并提示
       await modalApi.close();
       emit('success');

@@ -1,0 +1,198 @@
+<script lang="ts" setup>
+import type { VxeTableGridOptions } from '#/adapter/vxe-table';
+import type { SalesSalesDeliveryApi } from '#/api/sales/sales-delivery';
+
+import { Page, useVbenModal } from '@vben/common-ui';
+
+import { message } from 'ant-design-vue';
+
+import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
+import {
+  approveSalesDelivery,
+  cancelApproveSalesDelivery,
+  deleteSalesDelivery,
+  getSalesDelivery,
+  getSalesDeliveryPage,
+} from '#/api/sales/sales-delivery';
+import { $t } from '#/locales';
+import { exportSalesDeliveryDocx } from '#/utils/docx/sales-delivery';
+
+import { useGridColumns, useGridFormSchema } from './data';
+import Form from './modules/form.vue';
+
+/** 销售模块销货单列表 */
+defineOptions({ name: 'SalesSalesDelivery' });
+
+const [FormModal, formModalApi] = useVbenModal({
+  connectedComponent: Form,
+  destroyOnClose: true,
+});
+
+function handleRefresh() {
+  gridApi.query();
+}
+
+function handleCreate() {
+  formModalApi.setData({ type: 'create' }).open();
+}
+
+function handleEdit(row: SalesSalesDeliveryApi.SalesDelivery) {
+  formModalApi.setData({ type: 'edit', id: row.id }).open();
+}
+
+function handleDetail(row: SalesSalesDeliveryApi.SalesDelivery) {
+  formModalApi.setData({ type: 'detail', id: row.id }).open();
+}
+
+async function handleDelete(id: number) {
+  const hide = message.loading({
+    content: $t('ui.actionMessage.deleting'),
+    duration: 0,
+  });
+  try {
+    await deleteSalesDelivery(id);
+    message.success($t('ui.actionMessage.deleteSuccess'));
+    handleRefresh();
+  } finally {
+    hide();
+  }
+}
+
+async function handleApprove(row: SalesSalesDeliveryApi.SalesDelivery) {
+  const hide = message.loading({ content: '审核中...', duration: 0 });
+  try {
+    await approveSalesDelivery(row.id!);
+    message.success('审核成功');
+    handleRefresh();
+  } finally {
+    hide();
+  }
+}
+
+async function handleExportDocx(row: SalesSalesDeliveryApi.SalesDelivery) {
+  const hide = message.loading({ content: '正在生成文档...', duration: 0 });
+  try {
+    const detail = await getSalesDelivery(row.id!);
+    await exportSalesDeliveryDocx(detail);
+  } finally {
+    hide();
+  }
+}
+
+async function handleCancelApprove(row: SalesSalesDeliveryApi.SalesDelivery) {
+  const hide = message.loading({ content: '取消审核中...', duration: 0 });
+  try {
+    await cancelApproveSalesDelivery(row.id!);
+    message.success('取消审核成功');
+    handleRefresh();
+  } finally {
+    hide();
+  }
+}
+
+const [Grid, gridApi] = useVbenVxeGrid({
+  formOptions: {
+    schema: useGridFormSchema(),
+  },
+  gridOptions: {
+    columns: useGridColumns(),
+    height: 'auto',
+    keepSource: true,
+    proxyConfig: {
+      ajax: {
+        query: async ({ page }, formValues) => {
+          return await getSalesDeliveryPage({
+            pageNo: page.currentPage,
+            pageSize: page.pageSize,
+            ...formValues,
+          });
+        },
+      },
+    },
+    rowConfig: {
+      keyField: 'id',
+      isHover: true,
+    },
+    toolbarConfig: {
+      refresh: true,
+      search: true,
+    },
+  } as VxeTableGridOptions<SalesSalesDeliveryApi.SalesDelivery>,
+});
+</script>
+
+<template>
+  <Page auto-content-height>
+    <FormModal @success="handleRefresh" />
+    <Grid table-title="销货单列表">
+      <template #toolbar-tools>
+        <TableAction
+          :actions="[
+            {
+              label: $t('ui.actionTitle.create', ['销货单']),
+              type: 'primary',
+              icon: ACTION_ICON.ADD,
+              auth: ['sales:sales-delivery:create'],
+              onClick: handleCreate,
+            },
+          ]"
+        />
+      </template>
+      <template #actions="{ row }">
+        <TableAction
+          :actions="[
+            {
+              label: $t('common.detail'),
+              type: 'link',
+              icon: ACTION_ICON.VIEW,
+              auth: ['sales:sales-delivery:query'],
+              onClick: handleDetail.bind(null, row),
+            },
+            {
+              label: $t('common.edit'),
+              type: 'link',
+              icon: ACTION_ICON.EDIT,
+              auth: ['sales:sales-delivery:update'],
+              ifShow: () => row.status === 0,
+              onClick: handleEdit.bind(null, row),
+            },
+            {
+              label: '审核',
+              type: 'link',
+              auth: ['sales:sales-delivery:approve'],
+              ifShow: () => row.status === 0,
+              popConfirm: {
+                title: `确认审核单据 ${row.orderNo} 吗？`,
+                confirm: handleApprove.bind(null, row),
+              },
+            },
+            {
+              label: '取消审核',
+              type: 'link',
+              auth: ['sales:sales-delivery:approve'],
+              ifShow: () => row.status === 1,
+              popConfirm: {
+                title: `确认取消审核单据 ${row.orderNo} 吗？`,
+                confirm: handleCancelApprove.bind(null, row),
+              },
+            },
+            {
+              label: '导出Word',
+              type: 'link',
+              auth: ['sales:sales-delivery:query'],
+              onClick: handleExportDocx.bind(null, row),
+            },
+            {
+              label: $t('common.delete'),
+              ifShow: () => row.status === 0,
+              popConfirm: {
+                title: $t('ui.actionMessage.deleteConfirm', [row.orderNo]),
+                confirm: handleDelete.bind(null, row.id!),
+              },
+            },
+          ]"
+        />
+      </template>
+    </Grid>
+  </Page>
+</template>

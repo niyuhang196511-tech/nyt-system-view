@@ -3,12 +3,18 @@ import type { PageParam, PageResult } from '@vben/request';
 import { requestClient } from '#/api/request';
 
 export namespace CompanyCooperationApi {
+  export type CooperationStatus = 0 | 1 | 2 | 3;
+
   /** 合作企业信息 */
   export interface Cooperation {
     id: number; // id
     cooperationCompanyId?: number; // 合作公司ID
-    responsibleDept?: number; // 负责部门
-    responsibleEmployee?: number; // 负责员工
+    cooperationCompanyName?: string; // 合作公司名称
+    responsibleDeptId?: number; // 负责部门ID
+    responsibleDeptName?: string; // 负责部门名称
+    responsibleEmployeeId?: number; // 负责员工ID
+    responsibleEmployeeName?: string; // 负责员工名称
+    status: CooperationStatus; // 状态
   }
 
   export interface Company {
@@ -68,4 +74,36 @@ export function getNoCooperation() {
   return requestClient.get<CompanyCooperationApi.Company[]>(
     '/company/cooperation/no-cooperation-list',
   );
+}
+
+/**
+ * 同意合作
+ */
+export function approveCooperation(messageId: number) {
+  return requestClient.post(
+    `/company/cooperation/approve?messageId=${messageId}`,
+  );
+}
+
+/**
+ * 拒绝合作
+ */
+export function rejectCooperation(messageId: number) {
+  return requestClient.post(
+    `/company/cooperation/reject?messageId=${messageId}`,
+  );
+}
+
+/**
+ * 解除合作
+ */
+export function terminateCooperation(id: number) {
+  return requestClient.post(`/company/cooperation/terminate?id=${id}`);
+}
+
+/**
+ * 重新申请合作
+ */
+export function reapplyCooperation(id: number) {
+  return requestClient.post<number>(`/company/cooperation/reapply?id=${id}`);
 }

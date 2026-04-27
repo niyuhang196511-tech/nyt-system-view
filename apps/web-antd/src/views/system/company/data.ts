@@ -2,6 +2,8 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SystemCompanyApi } from '#/api/system/company';
 
+import { getSimpleRoleList } from '#/api/system/role';
+
 /** 新增/修改的表单 */
 export function useFormSchema(): VbenFormSchema[] {
   return [
@@ -14,6 +16,19 @@ export function useFormSchema(): VbenFormSchema[] {
       },
     },
     {
+      fieldName: 'companyCode',
+      label: '社会信用代码',
+      rules: 'required',
+      component: 'Input',
+      componentProps: {
+        placeholder: '请输入社会信用代码',
+      },
+      dependencies: {
+        triggerFields: ['id'],
+        disabled: (values) => !!values.id,
+      },
+    },
+    {
       fieldName: 'companyName',
       label: '公司名称',
       rules: 'required',
@@ -23,12 +38,18 @@ export function useFormSchema(): VbenFormSchema[] {
       },
     },
     {
-      fieldName: 'companyCode',
-      label: '社会信用代码',
-      rules: 'required',
-      component: 'Input',
+      fieldName: 'roleId',
+      label: '默认角色',
+      component: 'ApiSelect',
       componentProps: {
-        placeholder: '请输入社会信用代码',
+        placeholder: '请输入角色ID',
+        api: getSimpleRoleList, // 假设有一个获取角色列表的接口
+        labelField: 'name',
+        valueField: 'id',
+      },
+      dependencies: {
+        triggerFields: ['id'],
+        show: (values) => !values.id,
       },
     },
     {

@@ -1,6 +1,7 @@
 <script lang="ts" setup>
-import { PlusOutlined } from '@ant-design/icons-vue';
 import { defineComponent, ref } from 'vue';
+
+import { PlusOutlined } from '@ant-design/icons-vue';
 
 interface Props {
   [key: string]: any;
@@ -42,7 +43,7 @@ const addItem = (e) => {
     :options="items.map((item) => ({ value: item }))"
   >
     <template #dropdownRender="{ menuNode: menu }">
-      <v-nodes :vnodes="menu" />
+      <VNodes :vnodes="menu" />
       <a-divider style="margin: 4px 0" />
       <a-space style="padding: 4px 8px">
         <a-input
@@ -52,7 +53,7 @@ const addItem = (e) => {
         />
         <a-button type="text" @click="addItem">
           <template #icon>
-            <plus-outlined />
+            <PlusOutlined />
           </template>
           Add item
         </a-button>

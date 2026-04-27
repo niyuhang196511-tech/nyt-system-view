@@ -4,7 +4,7 @@
   "workbench.list.smoothScrolling": true,
   "workbench.startupEditor": "newUntitledFile",
   "workbench.tree.indent": 10,
-  "workbench.editor.highlightModifiedTabs": true,
+  "workbench.editor.highlightModifiedTabs": false,
   "workbench.editor.closeOnFileDelete": true,
   "workbench.editor.limit.enabled": true,
   "workbench.editor.limit.perEditorGroup": true,

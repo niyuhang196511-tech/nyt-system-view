@@ -1,5 +1,4 @@
 import type { PageParam, PageResult } from '@vben/request';
-import type { Dayjs } from 'dayjs';
 
 import { requestClient } from '#/api/request';
 
@@ -51,5 +50,7 @@ export function deleteOrderPrefixList(ids: number[]) {
 
 /** 导出企业订单前缀 */
 export function exportOrderPrefix(params: any) {
-  return requestClient.download('/company/order-prefix/export-excel', { params });
+  return requestClient.download('/company/order-prefix/export-excel', {
+    params,
+  });
 }

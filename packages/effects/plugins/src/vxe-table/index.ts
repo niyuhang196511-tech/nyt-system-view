@@ -12,6 +12,7 @@ export type {
   VxeGridListeners,
   VxeGridProps,
   VxeGridPropTypes,
+  VxeTableEvents,
   VxeTableInstance,
 } from 'vxe-table';
 
