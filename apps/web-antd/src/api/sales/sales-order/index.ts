@@ -38,6 +38,7 @@ export namespace SalesSalesOrderApi {
     status: number;
     totalAmount: number;
     sourcePurchaseOrderId?: number;
+    sourcePurchaseOrderIds?: number[];
     lines: SalesOrderLine[];
   }
 
@@ -67,6 +68,15 @@ function normalizeOrder(item: Record<string, any>): SalesSalesOrderApi.SalesOrde
     ...item,
     orderNumber: item.orderNumber ?? item.orderNo,
     orderNo: item.orderNo ?? item.orderNumber,
+    sourcePurchaseOrderIds:
+      item.sourcePurchaseOrderIds ??
+      (item.sourcePurchaseOrderId ? [item.sourcePurchaseOrderId] : []),
+    sourcePurchaseOrderId:
+      item.sourcePurchaseOrderId ??
+      (Array.isArray(item.sourcePurchaseOrderIds) &&
+      item.sourcePurchaseOrderIds.length > 0
+        ? item.sourcePurchaseOrderIds[0]
+        : undefined),
     lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
   } as SalesSalesOrderApi.SalesOrder;
 }
@@ -90,6 +100,14 @@ function toRequest(data: SalesSalesOrderApi.SalesOrder) {
   return {
     ...data,
     orderNumber: data.orderNumber ?? data.orderNo,
+    sourcePurchaseOrderIds:
+      data.sourcePurchaseOrderIds ??
+      (data.sourcePurchaseOrderId ? [data.sourcePurchaseOrderId] : []),
+    sourcePurchaseOrderId:
+      data.sourcePurchaseOrderId ??
+      (data.sourcePurchaseOrderIds && data.sourcePurchaseOrderIds.length > 0
+        ? data.sourcePurchaseOrderIds[0]
+        : undefined),
     lines: (data.lines ?? []).map(toRequestLine),
   };
 }

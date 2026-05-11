@@ -46,6 +46,7 @@ export namespace SalesSalesDeliveryApi {
     status: number;
     totalAmount: number;
     salesOrderId?: number;
+    sourceSalesOrderIds?: number[];
     lines: SalesDeliveryLine[];
   }
 
@@ -104,6 +105,15 @@ function normalizeDelivery(
     ...item,
     orderNumber: item.orderNumber ?? item.orderNo,
     orderNo: item.orderNo ?? item.orderNumber,
+    sourceSalesOrderIds:
+      item.sourceSalesOrderIds ??
+      (item.salesOrderId ? [item.salesOrderId] : []),
+    salesOrderId:
+      item.salesOrderId ??
+      (Array.isArray(item.sourceSalesOrderIds) &&
+      item.sourceSalesOrderIds.length > 0
+        ? item.sourceSalesOrderIds[0]
+        : undefined),
     lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
   } as SalesSalesDeliveryApi.SalesDelivery;
 }
@@ -152,6 +162,14 @@ function toRequest(
   return {
     ...data,
     orderNumber: data.orderNumber ?? data.orderNo,
+    sourceSalesOrderIds:
+      data.sourceSalesOrderIds ??
+      (data.salesOrderId ? [data.salesOrderId] : []),
+    salesOrderId:
+      data.salesOrderId ??
+      (data.sourceSalesOrderIds && data.sourceSalesOrderIds.length > 0
+        ? data.sourceSalesOrderIds[0]
+        : undefined),
     lines: (data.lines ?? []).map(toRequestLine),
   };
 }

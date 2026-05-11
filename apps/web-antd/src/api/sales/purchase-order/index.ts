@@ -36,6 +36,7 @@ export namespace SalesPurchaseOrderApi {
     remark?: string;
     status: number;
     totalAmount: number;
+    sourceSalesDeliveryIds?: number[];
     lines: PurchaseOrderLine[];
   }
 
@@ -79,6 +80,9 @@ function normalizeOrder(item: Record<string, any>): SalesPurchaseOrderApi.Purcha
     ...item,
     orderNumber: item.orderNumber ?? item.orderNo,
     orderNo: item.orderNo ?? item.orderNumber,
+    sourceSalesDeliveryIds:
+      item.sourceSalesDeliveryIds ??
+      (item.sourceSalesDeliveryId ? [item.sourceSalesDeliveryId] : []),
     paymentMethod: toFrontEnum(item.paymentMethod) ?? 0,
     invoiceType: toFrontEnum(item.invoiceType) ?? 0,
     lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
@@ -104,6 +108,7 @@ function toRequest(data: SalesPurchaseOrderApi.PurchaseOrder) {
   return {
     ...data,
     orderNumber: data.orderNumber ?? data.orderNo,
+    sourceSalesDeliveryIds: data.sourceSalesDeliveryIds ?? [],
     paymentMethod: toBackEnum(data.paymentMethod),
     invoiceType: toBackEnum(data.invoiceType),
     lines: (data.lines ?? []).map(toRequestLine),

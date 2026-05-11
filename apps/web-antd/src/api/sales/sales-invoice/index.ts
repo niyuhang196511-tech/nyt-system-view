@@ -38,6 +38,7 @@ export namespace SalesSalesInvoiceApi {
     remark?: string;
     status: number;
     totalAmount: number;
+    sourceSalesDeliveryIds?: number[];
     deliveryOrderIds?: number[];
     lines: SalesInvoiceLine[];
   }
@@ -73,6 +74,10 @@ function normalizeInvoice(item: Record<string, any>): SalesSalesInvoiceApi.Sales
     ...item,
     orderNumber: item.orderNumber ?? item.orderNo,
     orderNo: item.orderNo ?? item.orderNumber,
+    sourceSalesDeliveryIds:
+      item.sourceSalesDeliveryIds ??
+      item.deliveryOrderIds ??
+      [],
     lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
   } as SalesSalesInvoiceApi.SalesInvoice;
 }
@@ -96,6 +101,8 @@ function toRequest(data: SalesSalesInvoiceApi.SalesInvoice) {
   return {
     ...data,
     orderNumber: data.orderNumber ?? data.orderNo,
+    sourceSalesDeliveryIds:
+      data.sourceSalesDeliveryIds ?? data.deliveryOrderIds ?? [],
     lines: (data.lines ?? []).map(toRequestLine),
   };
 }
@@ -148,6 +155,15 @@ export function approveSalesInvoice(id: number) {
 export function cancelApproveSalesInvoice(id: number) {
   return requestClient.put('/sales/invoice/cancel-approve', null, {
     params: { id },
+  });
+}
+
+export function getAvailableSourceLines(
+  documentType: string,
+  documentId: number,
+) {
+  return requestClient.get('/sales/invoice/available-source-lines', {
+    params: { documentType, documentId },
   });
 }
 

@@ -48,6 +48,8 @@ export namespace SalesPurchaseInboundApi {
     remark?: string;
     status: number;
     totalAmount: number;
+    sourceSaleDeliveryId?: number;
+    saleDeliveryId?: number;
     lines: PurchaseInboundLine[];
   }
 
@@ -100,6 +102,8 @@ function normalizeOrder(item: Record<string, any>): SalesPurchaseInboundApi.Purc
     ...item,
     orderNumber: item.orderNumber ?? item.orderNo,
     orderNo: item.orderNo ?? item.orderNumber,
+    sourceSaleDeliveryId: item.sourceSaleDeliveryId ?? item.saleDeliveryId,
+    saleDeliveryId: item.saleDeliveryId ?? item.sourceSaleDeliveryId,
     lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
   } as SalesPurchaseInboundApi.PurchaseInbound;
 }
@@ -143,6 +147,8 @@ function toRequest(data: SalesPurchaseInboundApi.PurchaseInbound) {
   return {
     ...data,
     orderNumber: data.orderNumber ?? data.orderNo,
+    sourceSaleDeliveryId: data.sourceSaleDeliveryId ?? data.saleDeliveryId,
+    saleDeliveryId: data.saleDeliveryId ?? data.sourceSaleDeliveryId,
     lines: (data.lines ?? []).map(toRequestLine),
   };
 }
@@ -205,8 +211,10 @@ export function generatePurchaseInboundNumber(prefix: string, orderDate: string)
 }
 
 export function getAvailableBySupplier(supplierId: number) {
-  return requestClient.get<SalesPurchaseInboundApi.PurchaseInbound[]>(
+  return requestClient
+    .get<Record<string, any>[]>(
     '/sales/purchase-inbound/available-by-supplier',
     { params: { supplierId } },
-  );
+    )
+    .then((list) => (list ?? []).map(normalizeOrder));
 }
