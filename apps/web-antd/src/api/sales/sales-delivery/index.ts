@@ -5,13 +5,22 @@ import { requestClient } from '#/api/request';
 export namespace SalesSalesDeliveryApi {
   export interface SalesDeliveryLine {
     id?: number;
+    sourceLineId?: number;
+    productId?: number;
     productName: string;
     modelId: number;
     modelName?: string;
-    batchNo: string;
-    outQty: number;
-    unitPrice: number;
+    batchNumber?: string;
+    batchNo?: string;
+    quantity?: number;
+    outQty?: number;
+    unitId?: number;
+    unitName?: string;
     unit?: string;
+    unitConversion?: number;
+    unitQuantity?: number;
+    baseQuantity?: number;
+    unitPrice: number;
     productionDate?: string;
     expiryDate?: string;
     manufacturerName?: string;
@@ -27,7 +36,8 @@ export namespace SalesSalesDeliveryApi {
   export interface SalesDelivery {
     id?: number;
     orderDate: string;
-    orderNo: string;
+    orderNumber?: string;
+    orderNo?: string;
     customerId: number;
     customerName?: string;
     salesmanId?: number;
@@ -35,61 +45,170 @@ export namespace SalesSalesDeliveryApi {
     remark?: string;
     status: number;
     totalAmount: number;
+    salesOrderId?: number;
     lines: SalesDeliveryLine[];
   }
 
   export interface SalesDeliveryPageParam extends PageParam {
+    orderNumber?: string;
     orderNo?: string;
     status?: number;
     customerId?: number;
   }
 }
 
-export function getSalesDeliveryPage(
-  params: SalesSalesDeliveryApi.SalesDeliveryPageParam,
-) {
-  return requestClient.get<PageResult<SalesSalesDeliveryApi.SalesDelivery>>(
-    '/sales/sales-delivery/page',
-    { params },
-  );
+function normalizeLine(
+  line: Record<string, any>,
+): SalesSalesDeliveryApi.SalesDeliveryLine {
+  return {
+    ...line,
+    sourceLineId: line.sourceLineId ?? line.sourceSalesOrderLineId,
+    batchNumber: line.batchNumber ?? line.batchNo,
+    batchNo: line.batchNo ?? line.batchNumber,
+    quantity: line.quantity ?? line.baseQuantity ?? line.outQty,
+    outQty: line.outQty ?? line.unitQuantity ?? line.quantity ?? 0,
+    unitName: line.unitName ?? line.unit,
+    unit: line.unit ?? line.unitName,
+    unitConversion: line.unitConversion ?? 1,
+    unitQuantity: line.unitQuantity ?? line.outQty ?? line.quantity ?? 0,
+    baseQuantity:
+      line.baseQuantity ??
+      line.quantity ??
+      (line.outQty ?? 0) * (line.unitConversion ?? 1),
+    registrationNo: line.registrationNo ?? line.regNumber,
+    registrationExpiryDate:
+      line.registrationExpiryDate ?? line.regExpiryDate ?? undefined,
+    qtyMatch:
+      typeof line.qtyMatch === 'boolean'
+        ? line.qtyMatch
+        : line.quantityMatch === 1,
+    packagingMatch:
+      typeof line.packagingMatch === 'boolean'
+        ? line.packagingMatch
+        : line.packageMatch === 1,
+    expiryMatch:
+      typeof line.expiryMatch === 'boolean'
+        ? line.expiryMatch
+        : line.validityMatch === 1,
+    transportMatch:
+      typeof line.transportMatch === 'boolean'
+        ? line.transportMatch
+        : line.transportMatch === 1,
+  } as SalesSalesDeliveryApi.SalesDeliveryLine;
 }
 
-export function getSalesDelivery(id: number) {
-  return requestClient.get<SalesSalesDeliveryApi.SalesDelivery>(
-    '/sales/sales-delivery/get',
-    { params: { id } },
+function normalizeDelivery(
+  item: Record<string, any>,
+): SalesSalesDeliveryApi.SalesDelivery {
+  return {
+    ...item,
+    orderNumber: item.orderNumber ?? item.orderNo,
+    orderNo: item.orderNo ?? item.orderNumber,
+    lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
+  } as SalesSalesDeliveryApi.SalesDelivery;
+}
+
+function toRequestLine(line: SalesSalesDeliveryApi.SalesDeliveryLine) {
+  const unitConversion = Number(line.unitConversion ?? 1);
+  const unitQuantity = Number(line.unitQuantity ?? line.outQty ?? line.quantity ?? 0);
+  const baseQuantity = Number(line.baseQuantity ?? unitQuantity * unitConversion);
+  return {
+    ...line,
+    sourceSalesOrderLineId: line.sourceLineId,
+    batchNumber: line.batchNumber ?? line.batchNo,
+    quantity: baseQuantity,
+    unitName: line.unitName ?? line.unit,
+    unitConversion,
+    unitQuantity,
+    baseQuantity,
+    regNumber: line.registrationNo,
+    regExpiryDate: line.registrationExpiryDate,
+    quantityMatch:
+      typeof line.qtyMatch === 'boolean' ? (line.qtyMatch ? 1 : 0) : undefined,
+    packageMatch:
+      typeof line.packagingMatch === 'boolean'
+        ? line.packagingMatch
+          ? 1
+          : 0
+        : undefined,
+    validityMatch:
+      typeof line.expiryMatch === 'boolean'
+        ? line.expiryMatch
+          ? 1
+          : 0
+        : undefined,
+    transportMatch:
+      typeof line.transportMatch === 'boolean'
+        ? line.transportMatch
+          ? 1
+          : 0
+        : undefined,
+  };
+}
+
+function toRequest(
+  data: SalesSalesDeliveryApi.SalesDelivery,
+): Record<string, any> {
+  return {
+    ...data,
+    orderNumber: data.orderNumber ?? data.orderNo,
+    lines: (data.lines ?? []).map(toRequestLine),
+  };
+}
+
+export async function getSalesDeliveryPage(
+  params: SalesSalesDeliveryApi.SalesDeliveryPageParam,
+) {
+  const result = await requestClient.get<PageResult<Record<string, any>>>(
+    '/sales/delivery/page',
+    {
+      params: {
+        ...params,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
   );
+  return {
+    ...result,
+    list: (result.list ?? []).map(normalizeDelivery),
+  } as PageResult<SalesSalesDeliveryApi.SalesDelivery>;
+}
+
+export async function getSalesDelivery(id: number) {
+  const result = await requestClient.get<Record<string, any>>('/sales/delivery/get', {
+    params: { id },
+  });
+  return normalizeDelivery(result);
 }
 
 export function createSalesDelivery(data: SalesSalesDeliveryApi.SalesDelivery) {
-  return requestClient.post('/sales/sales-delivery/create', data);
+  return requestClient.post('/sales/delivery/create', toRequest(data));
 }
 
 export function updateSalesDelivery(data: SalesSalesDeliveryApi.SalesDelivery) {
-  return requestClient.put('/sales/sales-delivery/update', data);
+  return requestClient.put('/sales/delivery/update', toRequest(data));
 }
 
 export function deleteSalesDelivery(id: number) {
-  return requestClient.delete('/sales/sales-delivery/delete', {
+  return requestClient.delete('/sales/delivery/delete', {
     params: { id },
   });
 }
 
 export function approveSalesDelivery(id: number) {
-  return requestClient.put('/sales/sales-delivery/approve', null, {
+  return requestClient.put('/sales/delivery/approve', null, {
     params: { id },
   });
 }
 
 export function cancelApproveSalesDelivery(id: number) {
-  return requestClient.put('/sales/sales-delivery/cancel-approve', null, {
+  return requestClient.put('/sales/delivery/cancel-approve', null, {
     params: { id },
   });
 }
 
 export function generateSalesDeliveryNumber(prefix: string, orderDate: string) {
-  return requestClient.get<string>(
-    '/sales/sales-delivery/generate-order-number',
-    { params: { prefix, orderDate } },
-  );
+  return requestClient.get<string>('/sales/delivery/generate-order-number', {
+    params: { prefix, orderDate },
+  });
 }

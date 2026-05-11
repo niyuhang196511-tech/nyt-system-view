@@ -12,7 +12,7 @@ export function useFormSchema(formType: string): VbenFormSchema[] {
       dependencies: { triggerFields: [''], show: () => false },
     },
     {
-      fieldName: 'supplierName',
+      fieldName: 'manufacturerName',
       label: '供应商名称',
       component: 'Input',
       componentProps: { placeholder: '请输入供应商名称', disabled },
@@ -33,7 +33,7 @@ export function useFormSchema(formType: string): VbenFormSchema[] {
       rules: 'required',
     },
     {
-      fieldName: 'supplierAddress',
+      fieldName: 'manufacturerAddress',
       label: '供应商地址',
       component: 'Input',
       componentProps: { placeholder: '请输入供应商地址', disabled },
@@ -100,7 +100,7 @@ export function useLicenseColumns(
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
     {
-      fieldName: 'supplierName',
+      fieldName: 'manufacturerName',
       label: '供应商名称',
       component: 'Input',
       componentProps: { placeholder: '请输入供应商名称', allowClear: true },
@@ -113,13 +113,13 @@ export function useGridColumns(): VxeTableGridOptions<ManufacturerApi.Manufactur
   return [
     { type: 'seq', width: 50, fixed: 'left' },
     {
-      field: 'supplierName',
+      field: 'manufacturerName',
       title: '供应商名称',
       minWidth: 150,
       showOverflow: 'tooltip',
     },
     {
-      field: 'supplierAddress',
+      field: 'manufacturerAddress',
       title: '供应商地址',
       minWidth: 180,
       showOverflow: 'tooltip',

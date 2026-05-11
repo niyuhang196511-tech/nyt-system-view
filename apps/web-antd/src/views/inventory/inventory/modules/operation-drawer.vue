@@ -23,10 +23,9 @@ const [Grid, gridApi] = useVbenVxeGrid({
       ajax: {
         query: async () => {
           if (!inventoryId.value) {
-            return { list: [], total: 0 };
+            return [];
           }
-          const list = await getInventoryOperationList(inventoryId.value);
-          return { list, total: list.length };
+          return await getInventoryOperationList(inventoryId.value);
         },
       },
     },
@@ -45,7 +44,7 @@ const [Modal, modalApi] = useVbenModal({
     const data = modalApi.getData<InventoryApi.Inventory>();
     if (data?.id) {
       inventoryId.value = data.id;
-      inventoryBatchNo.value = data.batchNo ?? '';
+      inventoryBatchNo.value = data.batchNumber ?? data.batchNo ?? '';
       gridApi.query();
     }
   },
@@ -53,11 +52,7 @@ const [Modal, modalApi] = useVbenModal({
 </script>
 
 <template>
-  <Modal
-    :footer="null"
-    :title="`操作记录 - 批号：${inventoryBatchNo}`"
-    class="w-3/4"
-  >
+  <Modal :title="`操作记录 - 批号：${inventoryBatchNo}`" class="w-3/4">
     <Grid />
   </Modal>
 </template>

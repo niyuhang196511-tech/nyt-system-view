@@ -21,9 +21,18 @@ interface SiteProductModel {
   productId: number;
 }
 
+interface ProductModelUnit {
+  id: number;
+  unitName: string;
+  conversionQuantity: number;
+  isDefault?: boolean | number;
+}
+
 type LineRow = SalesSalesInvoiceApi.SalesInvoiceLine & {
   modelOptions?: SiteProductModel[];
+  unitOptions?: ProductModelUnit[];
   productId?: number;
+  unit?: string;
   seq?: number;
 };
 
@@ -63,10 +72,28 @@ watch(
   () => props.lines,
   async (lines) => {
     if (!lines) return;
-    lines.forEach((l, i) => {
-      (l as LineRow).seq = (l as LineRow).seq ?? i + 1;
+    tableData.value = (lines as LineRow[]).map((line, index) => {
+      const quantity = Number(
+        line.unitQuantity ?? line.quantity ?? line.invoiceQuantity ?? 1,
+      );
+      const unitConversion = Number(line.unitConversion ?? 1);
+      return {
+        ...line,
+        seq: line.seq ?? index + 1,
+        quantity,
+        invoiceQuantity: Number(
+          line.invoiceQuantity ?? line.baseQuantity ?? quantity * unitConversion,
+        ),
+        unit: line.unit ?? line.unitName,
+        unitName: line.unitName ?? line.unit,
+        unitConversion,
+        unitQuantity: quantity,
+        baseQuantity: Number(line.baseQuantity ?? quantity * unitConversion),
+        totalPrice: Number(
+          line.totalPrice ?? quantity * Number(line.unitPrice ?? 0),
+        ),
+      } as LineRow;
     });
-    tableData.value = [...lines] as LineRow[];
     await nextTick();
     await gridApi.grid.reloadData(tableData.value);
   },
@@ -75,6 +102,10 @@ watch(
 
 /** 计算总价并通知父组件 */
 function calcTotalPrice(row: LineRow) {
+  const unitConversion = Number(row.unitConversion ?? 1);
+  row.unitQuantity = Number(row.quantity || 0);
+  row.baseQuantity = Number((row.quantity || 0) * unitConversion);
+  row.invoiceQuantity = row.baseQuantity;
   row.totalPrice = (row.quantity || 0) * (row.unitPrice || 0);
   const idx = tableData.value.findIndex((r) => r.seq === row.seq);
   if (idx !== -1) {
@@ -84,15 +115,29 @@ function calcTotalPrice(row: LineRow) {
 }
 
 /** 处理产品变更 */
-async function handleProductChange(productId: number, row: LineRow) {
-  row.productId = productId;
-  const product = productOptions.value.find((p) => p.id === productId);
+async function handleProductChange(
+  productId: number | string | undefined,
+  row: LineRow,
+) {
+  const normalizedId = Number(productId);
+  row.productId = Number.isNaN(normalizedId) ? undefined : normalizedId;
+  const product = productOptions.value.find((p) => p.id === row.productId);
   row.productName = product?.name ?? '';
   row.modelId = undefined as any;
   row.modelName = undefined;
+  row.unitId = undefined;
+  row.unitName = undefined;
+  row.unit = undefined;
+  row.unitConversion = 1;
+  row.unitOptions = [];
+  if (!row.productId) {
+    row.modelOptions = [];
+    emit('update:lines', [...tableData.value]);
+    return;
+  }
   try {
     row.modelOptions = await requestClient.get<SiteProductModel[]>(
-      `/site/product/model/list`,
+      `/product/model/list`,
       { params: { productId } },
     );
   } catch {
@@ -102,11 +147,55 @@ async function handleProductChange(productId: number, row: LineRow) {
 }
 
 /** 处理型号变更 */
-function handleModelChange(modelId: number, row: LineRow) {
-  row.modelId = modelId;
-  const model = (row.modelOptions ?? []).find((m) => m.id === modelId);
+async function handleModelChange(
+  modelId: number | string | undefined,
+  row: LineRow,
+) {
+  const normalizedId = Number(modelId);
+  row.modelId = Number.isNaN(normalizedId) ? (undefined as any) : normalizedId;
+  const model = (row.modelOptions ?? []).find((m) => m.id === row.modelId);
   row.modelName = model?.name ?? '';
-  emit('update:lines', [...tableData.value]);
+  if (!row.modelId) {
+    row.unitOptions = [];
+    row.unitId = undefined;
+    row.unitName = undefined;
+    row.unit = undefined;
+    row.unitConversion = 1;
+    calcTotalPrice(row);
+    return;
+  }
+  try {
+    row.unitOptions = await requestClient.get<ProductModelUnit[]>(
+      `/product/model/unit/list?modelId=${row.modelId}`,
+    );
+  } catch {
+    row.unitOptions = [];
+  }
+  const defaultUnit =
+    row.unitOptions.find((u) => u.isDefault === true || u.isDefault === 1) ??
+    row.unitOptions[0];
+  if (defaultUnit) {
+    row.unitId = defaultUnit.id;
+    row.unitName = defaultUnit.unitName;
+    row.unit = defaultUnit.unitName;
+    row.unitConversion = Number(defaultUnit.conversionQuantity || 1);
+  } else {
+    row.unitId = undefined;
+    row.unitName = undefined;
+    row.unit = undefined;
+    row.unitConversion = 1;
+  }
+  calcTotalPrice(row);
+}
+
+function handleUnitChange(unitId: number | string | undefined, row: LineRow) {
+  const normalizedId = Number(unitId);
+  row.unitId = Number.isNaN(normalizedId) ? undefined : normalizedId;
+  const unit = (row.unitOptions ?? []).find((u) => u.id === row.unitId);
+  row.unitName = unit?.unitName;
+  row.unit = unit?.unitName;
+  row.unitConversion = Number(unit?.conversionQuantity || 1);
+  calcTotalPrice(row);
 }
 
 /** 添加明细行 */
@@ -120,6 +209,13 @@ function handleAdd() {
     productName: '',
     modelId: undefined as any,
     quantity: 1,
+    invoiceQuantity: 1,
+    unitId: undefined,
+    unitName: undefined,
+    unit: '',
+    unitConversion: 1,
+    unitQuantity: 1,
+    baseQuantity: 1,
     unitPrice: 0,
     totalPrice: 0,
   });
@@ -145,6 +241,9 @@ function validate() {
     if (!item.quantity || item.quantity <= 0) {
       throw new Error(`第 ${i + 1} 行：数量必须大于0`);
     }
+    if (!item.unitId) {
+      throw new Error(`第 ${i + 1} 行：单位不能为空`);
+    }
     if (
       item.unitPrice === undefined ||
       item.unitPrice === null ||
@@ -160,7 +259,7 @@ defineExpose({ validate });
 onMounted(async () => {
   try {
     productOptions.value =
-      await requestClient.get<SiteProduct[]>('/site/product/list');
+      await requestClient.get<SiteProduct[]>('/product/product/simple-list');
   } catch {
     productOptions.value = [];
   }
@@ -214,6 +313,24 @@ onMounted(async () => {
       <span v-else>{{ row.quantity ?? '-' }}</span>
     </template>
 
+    <template #unit="{ row }">
+      <Select
+        v-if="!disabled"
+        v-model:value="row.unitId"
+        :options="
+          (row.unitOptions ?? []).map((u) => ({
+            label: `${u.unitName}${u.conversionQuantity ? ` (1=${u.conversionQuantity})` : ''}`,
+            value: u.id,
+          }))
+        "
+        class="w-full"
+        placeholder="请选择单位"
+        allow-clear
+        @change="handleUnitChange($event, row)"
+      />
+      <span v-else>{{ row.unitName || row.unit || '-' }}</span>
+    </template>
+
     <template #unitPrice="{ row }">
       <InputNumber
         v-if="!disabled"
@@ -262,3 +379,4 @@ onMounted(async () => {
     </template>
   </Grid>
 </template>
+

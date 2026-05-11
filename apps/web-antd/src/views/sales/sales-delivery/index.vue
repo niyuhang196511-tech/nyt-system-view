@@ -132,7 +132,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('ui.actionTitle.create', ['销货单']),
               type: 'primary',
               icon: ACTION_ICON.ADD,
-              auth: ['sales:sales-delivery:create'],
+              auth: ['sales:delivery:create'],
               onClick: handleCreate,
             },
           ]"
@@ -145,21 +145,21 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('common.detail'),
               type: 'link',
               icon: ACTION_ICON.VIEW,
-              auth: ['sales:sales-delivery:query'],
+              auth: ['sales:delivery:query'],
               onClick: handleDetail.bind(null, row),
             },
             {
               label: $t('common.edit'),
               type: 'link',
               icon: ACTION_ICON.EDIT,
-              auth: ['sales:sales-delivery:update'],
+              auth: ['sales:delivery:update'],
               ifShow: () => row.status === 0,
               onClick: handleEdit.bind(null, row),
             },
             {
               label: '审核',
               type: 'link',
-              auth: ['sales:sales-delivery:approve'],
+              auth: ['sales:delivery:approve'],
               ifShow: () => row.status === 0,
               popConfirm: {
                 title: `确认审核单据 ${row.orderNo} 吗？`,
@@ -169,7 +169,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             {
               label: '取消审核',
               type: 'link',
-              auth: ['sales:sales-delivery:approve'],
+              auth: ['sales:delivery:approve'],
               ifShow: () => row.status === 1,
               popConfirm: {
                 title: `确认取消审核单据 ${row.orderNo} 吗？`,
@@ -179,7 +179,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             {
               label: '导出Word',
               type: 'link',
-              auth: ['sales:sales-delivery:query'],
+              auth: ['sales:delivery:query'],
               onClick: handleExportDocx.bind(null, row),
             },
             {
@@ -196,3 +196,4 @@ const [Grid, gridApi] = useVbenVxeGrid({
     </Grid>
   </Page>
 </template>
+

@@ -6,9 +6,13 @@ import { requestClient } from '#/api/request';
 
 /** 获取合作公司列表 (供客户下拉) */
 export function getCooperationList() {
-  return requestClient.get<CompanyCooperationApi.Cooperation[]>(
-    '/company/cooperation/list',
-  );
+  return requestClient
+    .get<{
+      list: CompanyCooperationApi.Cooperation[];
+    }>('/company/cooperation/page', {
+      params: { pageNo: 1, pageSize: 999, status: 1 },
+    })
+    .then((res) => res.list ?? []);
 }
 
 /** 开票类型选项 */
@@ -204,6 +208,12 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
       title: '数量',
       width: 100,
       slots: { default: 'quantity' },
+    },
+    {
+      field: 'unit',
+      title: '单位',
+      width: 90,
+      slots: { default: 'unit' },
     },
     {
       field: 'unitPrice',

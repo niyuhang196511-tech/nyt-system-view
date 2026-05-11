@@ -5,11 +5,22 @@ import { requestClient } from '#/api/request';
 export namespace SalesPurchaseReturnApi {
   export interface PurchaseReturnLine {
     id?: number;
+    inboundLineId?: number;
+    sourceLineId?: number;
+    productId?: number;
     productName: string;
     modelId: number;
     modelName?: string;
+    batchNumber?: string;
     batchNo?: string;
-    quantity: number;
+    quantity?: number;
+    returnQuantity?: number;
+    unitId?: number;
+    unitName?: string;
+    unit?: string;
+    unitConversion?: number;
+    unitQuantity?: number;
+    baseQuantity?: number;
     unitPrice: number;
     totalPrice: number;
     remark?: string;
@@ -19,7 +30,8 @@ export namespace SalesPurchaseReturnApi {
   export interface PurchaseReturn {
     id?: number;
     orderDate: string;
-    orderNo: string;
+    orderNumber?: string;
+    orderNo?: string;
     supplierId: number;
     supplierName?: string;
     salesmanId?: number;
@@ -30,38 +42,102 @@ export namespace SalesPurchaseReturnApi {
   }
 
   export interface PurchaseReturnPageParam extends PageParam {
+    orderNumber?: string;
     orderNo?: string;
     status?: number;
     supplierId?: number;
   }
 }
 
-export function getPurchaseReturnPage(
+function normalizeLine(line: Record<string, any>): SalesPurchaseReturnApi.PurchaseReturnLine {
+  return {
+    ...line,
+    sourceLineId: line.sourceLineId ?? line.inboundLineId,
+    batchNumber: line.batchNumber ?? line.batchNo,
+    batchNo: line.batchNo ?? line.batchNumber,
+    quantity: line.unitQuantity ?? line.quantity ?? line.returnQuantity,
+    returnQuantity: line.returnQuantity ?? line.baseQuantity ?? line.quantity,
+    unitName: line.unitName ?? line.unit,
+    unit: line.unit ?? line.unitName,
+    unitConversion: line.unitConversion ?? 1,
+    unitQuantity:
+      line.unitQuantity ?? line.quantity ?? line.returnQuantity ?? 0,
+    baseQuantity:
+      line.baseQuantity ??
+      line.returnQuantity ??
+      (line.unitQuantity ?? line.quantity ?? line.returnQuantity ?? 0) *
+        (line.unitConversion ?? 1),
+  } as SalesPurchaseReturnApi.PurchaseReturnLine;
+}
+
+function normalizeOrder(item: Record<string, any>): SalesPurchaseReturnApi.PurchaseReturn {
+  return {
+    ...item,
+    orderNumber: item.orderNumber ?? item.orderNo,
+    orderNo: item.orderNo ?? item.orderNumber,
+    lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
+  } as SalesPurchaseReturnApi.PurchaseReturn;
+}
+
+function toRequestLine(line: SalesPurchaseReturnApi.PurchaseReturnLine) {
+  const unitConversion = Number(line.unitConversion ?? 1);
+  const unitQuantity = Number(
+    line.unitQuantity ?? line.returnQuantity ?? line.quantity ?? 0,
+  );
+  const baseQuantity = Number(
+    line.baseQuantity ?? line.returnQuantity ?? unitQuantity * unitConversion,
+  );
+  return {
+    ...line,
+    inboundLineId: line.inboundLineId ?? line.sourceLineId,
+    batchNumber: line.batchNumber ?? line.batchNo,
+    returnQuantity: baseQuantity,
+    unitName: line.unitName ?? line.unit,
+    unitConversion,
+    unitQuantity,
+    baseQuantity,
+  };
+}
+
+function toRequest(data: SalesPurchaseReturnApi.PurchaseReturn) {
+  return {
+    ...data,
+    orderNumber: data.orderNumber ?? data.orderNo,
+    lines: (data.lines ?? []).map(toRequestLine),
+  };
+}
+
+export async function getPurchaseReturnPage(
   params: SalesPurchaseReturnApi.PurchaseReturnPageParam,
 ) {
-  return requestClient.get<PageResult<SalesPurchaseReturnApi.PurchaseReturn>>(
+  const result = await requestClient.get<PageResult<Record<string, any>>>(
     '/sales/purchase-return/page',
-    { params },
+    {
+      params: {
+        ...params,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
   );
+  return {
+    ...result,
+    list: (result.list ?? []).map(normalizeOrder),
+  } as PageResult<SalesPurchaseReturnApi.PurchaseReturn>;
 }
 
-export function getPurchaseReturn(id: number) {
-  return requestClient.get<SalesPurchaseReturnApi.PurchaseReturn>(
-    '/sales/purchase-return/get',
-    { params: { id } },
-  );
+export async function getPurchaseReturn(id: number) {
+  const result = await requestClient.get<Record<string, any>>('/sales/purchase-return/get', {
+    params: { id },
+  });
+  return normalizeOrder(result);
 }
 
-export function createPurchaseReturn(
-  data: SalesPurchaseReturnApi.PurchaseReturn,
-) {
-  return requestClient.post('/sales/purchase-return/create', data);
+export function createPurchaseReturn(data: SalesPurchaseReturnApi.PurchaseReturn) {
+  return requestClient.post('/sales/purchase-return/create', toRequest(data));
 }
 
-export function updatePurchaseReturn(
-  data: SalesPurchaseReturnApi.PurchaseReturn,
-) {
-  return requestClient.put('/sales/purchase-return/update', data);
+export function updatePurchaseReturn(data: SalesPurchaseReturnApi.PurchaseReturn) {
+  return requestClient.put('/sales/purchase-return/update', toRequest(data));
 }
 
 export function deletePurchaseReturn(id: number) {
@@ -82,12 +158,8 @@ export function cancelApprovePurchaseReturn(id: number) {
   });
 }
 
-export function generatePurchaseReturnNumber(
-  prefix: string,
-  orderDate: string,
-) {
-  return requestClient.get<string>(
-    '/sales/purchase-return/generate-order-number',
-    { params: { prefix, orderDate } },
-  );
+export function generatePurchaseReturnNumber(prefix: string, orderDate: string) {
+  return requestClient.get<string>('/sales/purchase-return/generate-order-number', {
+    params: { prefix, orderDate },
+  });
 }

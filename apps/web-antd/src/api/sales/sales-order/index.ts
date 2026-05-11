@@ -5,11 +5,18 @@ import { requestClient } from '#/api/request';
 export namespace SalesSalesOrderApi {
   export interface SalesOrderLine {
     id?: number;
+    sourceLineId?: number;
+    productId?: number;
     productName: string;
     modelId: number;
     modelName?: string;
     quantity: number;
+    unitId?: number;
+    unitName?: string;
     unit?: string;
+    unitConversion?: number;
+    unitQuantity?: number;
+    baseQuantity?: number;
     unitPrice: number;
     totalPrice: number;
     currentStock?: number;
@@ -19,7 +26,8 @@ export namespace SalesSalesOrderApi {
   export interface SalesOrder {
     id?: number;
     orderDate: string;
-    orderNo: string;
+    orderNumber?: string;
+    orderNo?: string;
     customerId: number;
     customerName?: string;
     salesmanId?: number;
@@ -29,38 +37,92 @@ export namespace SalesSalesOrderApi {
     remark?: string;
     status: number;
     totalAmount: number;
+    sourcePurchaseOrderId?: number;
     lines: SalesOrderLine[];
   }
 
   export interface SalesOrderPageParam extends PageParam {
+    orderNumber?: string;
     orderNo?: string;
     status?: number;
     customerId?: number;
   }
 }
 
-export function getSalesOrderPage(
-  params: SalesSalesOrderApi.SalesOrderPageParam,
-) {
-  return requestClient.get<PageResult<SalesSalesOrderApi.SalesOrder>>(
-    '/sales/sales-order/page',
-    { params },
-  );
+function normalizeLine(line: Record<string, any>): SalesSalesOrderApi.SalesOrderLine {
+  return {
+    ...line,
+    sourceLineId: line.sourceLineId ?? line.sourcePurchaseLineId,
+    unitName: line.unitName ?? line.unit,
+    unit: line.unit ?? line.unitName,
+    unitConversion: line.unitConversion ?? 1,
+    unitQuantity: line.unitQuantity ?? line.quantity ?? 0,
+    baseQuantity:
+      line.baseQuantity ?? (line.unitQuantity ?? line.quantity ?? 0) * (line.unitConversion ?? 1),
+  } as SalesSalesOrderApi.SalesOrderLine;
 }
 
-export function getSalesOrder(id: number) {
-  return requestClient.get<SalesSalesOrderApi.SalesOrder>(
-    '/sales/sales-order/get',
-    { params: { id } },
+function normalizeOrder(item: Record<string, any>): SalesSalesOrderApi.SalesOrder {
+  return {
+    ...item,
+    orderNumber: item.orderNumber ?? item.orderNo,
+    orderNo: item.orderNo ?? item.orderNumber,
+    lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
+  } as SalesSalesOrderApi.SalesOrder;
+}
+
+function toRequestLine(line: SalesSalesOrderApi.SalesOrderLine) {
+  const unitConversion = Number(line.unitConversion ?? 1);
+  const unitQuantity = Number(line.unitQuantity ?? line.quantity ?? 0);
+  const baseQuantity = Number(line.baseQuantity ?? unitQuantity * unitConversion);
+  return {
+    ...line,
+    sourcePurchaseLineId: line.sourceLineId,
+    quantity: baseQuantity,
+    unitName: line.unitName ?? line.unit,
+    unitConversion,
+    unitQuantity,
+    baseQuantity,
+  };
+}
+
+function toRequest(data: SalesSalesOrderApi.SalesOrder) {
+  return {
+    ...data,
+    orderNumber: data.orderNumber ?? data.orderNo,
+    lines: (data.lines ?? []).map(toRequestLine),
+  };
+}
+
+export async function getSalesOrderPage(params: SalesSalesOrderApi.SalesOrderPageParam) {
+  const result = await requestClient.get<PageResult<Record<string, any>>>(
+    '/sales/sales-order/page',
+    {
+      params: {
+        ...params,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
   );
+  return {
+    ...result,
+    list: (result.list ?? []).map(normalizeOrder),
+  } as PageResult<SalesSalesOrderApi.SalesOrder>;
+}
+
+export async function getSalesOrder(id: number) {
+  const result = await requestClient.get<Record<string, any>>('/sales/sales-order/get', {
+    params: { id },
+  });
+  return normalizeOrder(result);
 }
 
 export function createSalesOrder(data: SalesSalesOrderApi.SalesOrder) {
-  return requestClient.post('/sales/sales-order/create', data);
+  return requestClient.post('/sales/sales-order/create', toRequest(data));
 }
 
 export function updateSalesOrder(data: SalesSalesOrderApi.SalesOrder) {
-  return requestClient.put('/sales/sales-order/update', data);
+  return requestClient.put('/sales/sales-order/update', toRequest(data));
 }
 
 export function deleteSalesOrder(id: number) {

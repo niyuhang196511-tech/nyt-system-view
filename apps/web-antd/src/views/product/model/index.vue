@@ -7,15 +7,8 @@ import { ref } from 'vue';
 import { Page, useVbenModal } from '@vben/common-ui';
 import { downloadFileFromBlobPart } from '@vben/utils';
 
-import { message } from 'ant-design-vue';
-
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
-import {
-  deleteProductModel,
-  deleteProductModelList,
-  exportProductModel,
-  getProductModelPage,
-} from '#/api/product/model';
+import { exportProductModel, getProductModelPage } from '#/api/product/model';
 import { $t } from '#/locales';
 
 import { useGridColumns, useGridFormSchema } from './data';
@@ -49,19 +42,19 @@ function handleDetail(row: ProductModelApi.ProductModel) {
   formModalApi.setData({ type: 'detail', id: row.id }).open();
 }
 
-async function handleDelete(id: number) {
-  const hideLoading = message.loading({
-    content: $t('ui.actionMessage.deleting'),
-    duration: 0,
-  });
-  try {
-    await deleteProductModel(id);
-    message.success($t('ui.actionMessage.deleteSuccess'));
-    handleRefresh();
-  } finally {
-    hideLoading();
-  }
-}
+// async function handleDelete(id: number) {
+//   const hideLoading = message.loading({
+//     content: $t('ui.actionMessage.deleting'),
+//     duration: 0,
+//   });
+//   try {
+//     await deleteProductModel(id);
+//     message.success($t('ui.actionMessage.deleteSuccess'));
+//     handleRefresh();
+//   } finally {
+//     hideLoading();
+//   }
+// }
 
 const checkedIds = ref<number[]>([]);
 function handleRowCheckboxChange({
@@ -72,20 +65,20 @@ function handleRowCheckboxChange({
   checkedIds.value = records.map((item) => item.id!);
 }
 
-async function handleBatchDelete() {
-  const hideLoading = message.loading({
-    content: $t('ui.actionMessage.deleting'),
-    duration: 0,
-  });
-  try {
-    await deleteProductModelList(checkedIds.value);
-    message.success($t('ui.actionMessage.deleteSuccess'));
-    checkedIds.value = [];
-    handleRefresh();
-  } finally {
-    hideLoading();
-  }
-}
+// async function handleBatchDelete() {
+//   const hideLoading = message.loading({
+//     content: $t('ui.actionMessage.deleting'),
+//     duration: 0,
+//   });
+//   try {
+//     await deleteProductModelList(checkedIds.value);
+//     message.success($t('ui.actionMessage.deleteSuccess'));
+//     checkedIds.value = [];
+//     handleRefresh();
+//   } finally {
+//     hideLoading();
+//   }
+// }
 
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: { schema: useGridFormSchema() },
@@ -135,18 +128,18 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['product:model:export'],
               onClick: handleExport,
             },
-            {
-              label: '批量删除',
-              type: 'primary',
-              danger: true,
-              disabled: checkedIds.length === 0,
-              icon: ACTION_ICON.DELETE,
-              auth: ['product:model:delete'],
-              popConfirm: {
-                title: '是否删除所选中数据？',
-                confirm: handleBatchDelete,
-              },
-            },
+            // {
+            //   label: '批量删除',
+            //   type: 'primary',
+            //   danger: true,
+            //   disabled: checkedIds.length === 0,
+            //   icon: ACTION_ICON.DELETE,
+            //   auth: ['product:model:delete'],
+            //   popConfirm: {
+            //     title: '是否删除所选中数据？',
+            //     confirm: handleBatchDelete,
+            //   },
+            // },
           ]"
         />
       </template>
@@ -167,17 +160,17 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['product:model:update'],
               onClick: handleEdit.bind(null, row),
             },
-            {
-              label: $t('common.delete'),
-              type: 'link',
-              danger: true,
-              icon: ACTION_ICON.DELETE,
-              auth: ['product:model:delete'],
-              popConfirm: {
-                title: $t('ui.actionMessage.deleteConfirm', [row.modelName]),
-                confirm: handleDelete.bind(null, row.id),
-              },
-            },
+            // {
+            //   label: $t('common.delete'),
+            //   type: 'link',
+            //   danger: true,
+            //   icon: ACTION_ICON.DELETE,
+            //   auth: ['product:model:delete'],
+            //   popConfirm: {
+            //     title: $t('ui.actionMessage.deleteConfirm', [row.modelName]),
+            //     confirm: handleDelete.bind(null, row.id!),
+            //   },
+            // },
           ]"
         />
       </template>

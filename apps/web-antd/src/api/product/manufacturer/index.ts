@@ -5,8 +5,8 @@ import { requestClient } from '#/api/request';
 export namespace ManufacturerApi {
   export interface Manufacturer {
     id?: number;
-    supplierName: string;
-    supplierAddress: string;
+    manufacturerName: string;
+    manufacturerAddress: string;
     contactPerson: string;
     contactPhone: string;
     businessLicenseUrl?: string;
@@ -23,7 +23,7 @@ export namespace ManufacturerApi {
   }
 
   export interface ManufacturerPageParam extends PageParam {
-    supplierName?: string;
+    manufacturerName?: string;
   }
 }
 

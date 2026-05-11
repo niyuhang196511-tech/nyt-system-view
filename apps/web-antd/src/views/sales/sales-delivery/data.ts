@@ -5,9 +5,13 @@ import type { CompanyCooperationApi } from '#/api/company/cooperation';
 import { requestClient } from '#/api/request';
 
 export function getCooperationList() {
-  return requestClient.get<CompanyCooperationApi.Cooperation[]>(
-    '/company/cooperation/list',
-  );
+  return requestClient
+    .get<{
+      list: CompanyCooperationApi.Cooperation[];
+    }>('/company/cooperation/page', {
+      params: { pageNo: 1, pageSize: 999, status: 1 },
+    })
+    .then((res) => res.list ?? []);
 }
 
 export const STATUS_OPTIONS = [

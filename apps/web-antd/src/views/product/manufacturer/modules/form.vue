@@ -23,7 +23,6 @@ const formType = ref('');
 const licenseListRef = ref<InstanceType<typeof LicenseList>>();
 const licenses = ref<ManufacturerApi.ManufacturerLicense[]>([]);
 
-
 const getTitle = computed(() =>
   formType.value === 'create'
     ? $t('ui.actionTitle.create', ['供应商'])

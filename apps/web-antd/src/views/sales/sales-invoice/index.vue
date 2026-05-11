@@ -127,7 +127,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('ui.actionTitle.create', ['销售发票']),
               type: 'primary',
               icon: ACTION_ICON.ADD,
-              auth: ['sales:sales-invoice:create'],
+              auth: ['sales:invoice:create'],
               onClick: handleCreate,
             },
           ]"
@@ -140,21 +140,21 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('common.detail'),
               type: 'link',
               icon: ACTION_ICON.VIEW,
-              auth: ['sales:sales-invoice:query'],
+              auth: ['sales:invoice:query'],
               onClick: handleDetail.bind(null, row),
             },
             {
               label: $t('common.edit'),
               type: 'link',
               icon: ACTION_ICON.EDIT,
-              auth: ['sales:sales-invoice:update'],
+              auth: ['sales:invoice:update'],
               ifShow: () => row.status === 0,
               onClick: handleEdit.bind(null, row),
             },
             {
               label: '审核',
               type: 'link',
-              auth: ['sales:sales-invoice:approve'],
+              auth: ['sales:invoice:approve'],
               ifShow: () => row.status === 0,
               popConfirm: {
                 title: `确认审核发票 ${row.orderNo} 吗？`,
@@ -164,7 +164,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             {
               label: '取消审核',
               type: 'link',
-              auth: ['sales:sales-invoice:approve'],
+              auth: ['sales:invoice:approve'],
               ifShow: () => row.status === 1,
               popConfirm: {
                 title: `确认取消审核发票 ${row.orderNo} 吗？`,
@@ -175,7 +175,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('common.delete'),
               type: 'link',
               danger: true,
-              auth: ['sales:sales-invoice:delete'],
+              auth: ['sales:invoice:delete'],
               ifShow: () => row.status === 0,
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.orderNo]),
@@ -188,3 +188,4 @@ const [Grid, gridApi] = useVbenVxeGrid({
     </Grid>
   </Page>
 </template>
+

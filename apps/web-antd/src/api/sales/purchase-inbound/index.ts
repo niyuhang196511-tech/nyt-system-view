@@ -5,11 +5,21 @@ import { requestClient } from '#/api/request';
 export namespace SalesPurchaseInboundApi {
   export interface PurchaseInboundLine {
     id?: number;
+    sourceLineId?: number;
+    inboundLineId?: number;
+    productId?: number;
     productName: string;
     modelId: number;
     modelName?: string;
-    batchNo: string;
+    batchNumber?: string;
+    batchNo?: string;
     quantity: number;
+    unitId?: number;
+    unitName?: string;
+    unit?: string;
+    unitConversion?: number;
+    unitQuantity?: number;
+    baseQuantity?: number;
     unitPrice: number;
     productionDate?: string;
     expiryDate?: string;
@@ -29,7 +39,8 @@ export namespace SalesPurchaseInboundApi {
   export interface PurchaseInbound {
     id?: number;
     orderDate: string;
-    orderNo: string;
+    orderNumber?: string;
+    orderNo?: string;
     supplierId: number;
     supplierName?: string;
     salesmanId?: number;
@@ -41,38 +52,132 @@ export namespace SalesPurchaseInboundApi {
   }
 
   export interface PurchaseInboundPageParam extends PageParam {
+    orderNumber?: string;
     orderNo?: string;
     status?: number;
     supplierId?: number;
   }
 }
 
-export function getPurchaseInboundPage(
+function normalizeLine(line: Record<string, any>): SalesPurchaseInboundApi.PurchaseInboundLine {
+  return {
+    ...line,
+    sourceLineId: line.sourceLineId ?? line.inboundLineId,
+    batchNumber: line.batchNumber ?? line.batchNo,
+    batchNo: line.batchNo ?? line.batchNumber,
+    unitName: line.unitName ?? line.unit,
+    unit: line.unit ?? line.unitName,
+    unitConversion: line.unitConversion ?? 1,
+    unitQuantity: line.unitQuantity ?? line.quantity ?? 0,
+    baseQuantity:
+      line.baseQuantity ?? (line.unitQuantity ?? line.quantity ?? 0) * (line.unitConversion ?? 1),
+    registrationNo: line.registrationNo ?? line.regNumber,
+    registrationExpiryDate: line.registrationExpiryDate ?? line.regExpiryDate,
+    qtyMatch:
+      typeof line.qtyMatch === 'boolean'
+        ? line.qtyMatch
+        : line.quantityMatch === 1,
+    packagingMatch:
+      typeof line.packagingMatch === 'boolean'
+        ? line.packagingMatch
+        : line.packageMatch === 1,
+    expiryMatch:
+      typeof line.expiryMatch === 'boolean'
+        ? line.expiryMatch
+        : line.validityMatch === 1,
+    factoryInspectionReport:
+      line.factoryInspectionReport ?? line.inspectionReportUrl,
+    customsDeclaration: line.customsDeclaration ?? line.customsDeclarationUrl,
+    commodityInspectionReport:
+      line.commodityInspectionReport ?? line.commodityInspectionUrl,
+    disinfectionCertificate:
+      line.disinfectionCertificate ?? line.disinfectionCertUrl,
+  } as SalesPurchaseInboundApi.PurchaseInboundLine;
+}
+
+function normalizeOrder(item: Record<string, any>): SalesPurchaseInboundApi.PurchaseInbound {
+  return {
+    ...item,
+    orderNumber: item.orderNumber ?? item.orderNo,
+    orderNo: item.orderNo ?? item.orderNumber,
+    lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
+  } as SalesPurchaseInboundApi.PurchaseInbound;
+}
+
+function toRequestLine(line: SalesPurchaseInboundApi.PurchaseInboundLine) {
+  const unitConversion = Number(line.unitConversion ?? 1);
+  const unitQuantity = Number(line.unitQuantity ?? line.quantity ?? 0);
+  const baseQuantity = Number(line.baseQuantity ?? unitQuantity * unitConversion);
+  return {
+    ...line,
+    batchNumber: line.batchNumber ?? line.batchNo,
+    quantity: baseQuantity,
+    unitName: line.unitName ?? line.unit,
+    unitConversion,
+    unitQuantity,
+    baseQuantity,
+    regNumber: line.registrationNo,
+    regExpiryDate: line.registrationExpiryDate,
+    quantityMatch:
+      typeof line.qtyMatch === 'boolean' ? (line.qtyMatch ? 1 : 0) : undefined,
+    packageMatch:
+      typeof line.packagingMatch === 'boolean'
+        ? line.packagingMatch
+          ? 1
+          : 0
+        : undefined,
+    validityMatch:
+      typeof line.expiryMatch === 'boolean'
+        ? line.expiryMatch
+          ? 1
+          : 0
+        : undefined,
+    inspectionReportUrl: line.factoryInspectionReport,
+    customsDeclarationUrl: line.customsDeclaration,
+    commodityInspectionUrl: line.commodityInspectionReport,
+    disinfectionCertUrl: line.disinfectionCertificate,
+  };
+}
+
+function toRequest(data: SalesPurchaseInboundApi.PurchaseInbound) {
+  return {
+    ...data,
+    orderNumber: data.orderNumber ?? data.orderNo,
+    lines: (data.lines ?? []).map(toRequestLine),
+  };
+}
+
+export async function getPurchaseInboundPage(
   params: SalesPurchaseInboundApi.PurchaseInboundPageParam,
 ) {
-  return requestClient.get<PageResult<SalesPurchaseInboundApi.PurchaseInbound>>(
+  const result = await requestClient.get<PageResult<Record<string, any>>>(
     '/sales/purchase-inbound/page',
-    { params },
+    {
+      params: {
+        ...params,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
   );
+  return {
+    ...result,
+    list: (result.list ?? []).map(normalizeOrder),
+  } as PageResult<SalesPurchaseInboundApi.PurchaseInbound>;
 }
 
-export function getPurchaseInbound(id: number) {
-  return requestClient.get<SalesPurchaseInboundApi.PurchaseInbound>(
-    '/sales/purchase-inbound/get',
-    { params: { id } },
-  );
+export async function getPurchaseInbound(id: number) {
+  const result = await requestClient.get<Record<string, any>>('/sales/purchase-inbound/get', {
+    params: { id },
+  });
+  return normalizeOrder(result);
 }
 
-export function createPurchaseInbound(
-  data: SalesPurchaseInboundApi.PurchaseInbound,
-) {
-  return requestClient.post('/sales/purchase-inbound/create', data);
+export function createPurchaseInbound(data: SalesPurchaseInboundApi.PurchaseInbound) {
+  return requestClient.post('/sales/purchase-inbound/create', toRequest(data));
 }
 
-export function updatePurchaseInbound(
-  data: SalesPurchaseInboundApi.PurchaseInbound,
-) {
-  return requestClient.put('/sales/purchase-inbound/update', data);
+export function updatePurchaseInbound(data: SalesPurchaseInboundApi.PurchaseInbound) {
+  return requestClient.put('/sales/purchase-inbound/update', toRequest(data));
 }
 
 export function deletePurchaseInbound(id: number) {
@@ -93,14 +198,10 @@ export function cancelApprovePurchaseInbound(id: number) {
   });
 }
 
-export function generatePurchaseInboundNumber(
-  prefix: string,
-  orderDate: string,
-) {
-  return requestClient.get<string>(
-    '/sales/purchase-inbound/generate-order-number',
-    { params: { prefix, orderDate } },
-  );
+export function generatePurchaseInboundNumber(prefix: string, orderDate: string) {
+  return requestClient.get<string>('/sales/purchase-inbound/generate-order-number', {
+    params: { prefix, orderDate },
+  });
 }
 
 export function getAvailableBySupplier(supplierId: number) {

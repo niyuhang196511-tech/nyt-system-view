@@ -9,24 +9,27 @@ export namespace InventoryApi {
     modelId: number; // 型号ID
     modelName?: string; // 型号名称
     productName?: string; // 产品名称
-    batchNo: string; // 批号
+    batchNumber?: string; // 批号（主字段）
+    batchNo?: string; // 批号（兼容字段）
     quantity: number; // 库存数量
     productionDate?: string; // 生产日期
     expiryDate?: string; // 失效日期
-    registrationId?: number; // 关联注册证ID
-    registrationNo?: string; // 注册证号
   }
 
   /** 库存操作记录 */
   export interface InventoryOperation {
     id?: number;
     inventoryId: number;
-    operationType: number; // 1=采购入库 2=销货出库 3=采购退货 4=销售退货
+    operationType: number; // 1=采购入库 2=采购退货 3=销货出库 4=销售退货
     operationTypeName?: string;
     quantity: number;
     partnerId?: number;
     partnerName?: string;
+    orderId?: number;
+    orderType?: number;
+    orderTypeName?: string;
     operationTime?: string;
+    createTime?: string;
   }
 }
 

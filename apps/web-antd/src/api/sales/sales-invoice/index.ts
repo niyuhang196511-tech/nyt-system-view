@@ -5,12 +5,23 @@ import { requestClient } from '#/api/request';
 export namespace SalesSalesInvoiceApi {
   export interface SalesInvoiceLine {
     id?: number;
+    sourceLineId?: number;
+    deliveryLineId?: number;
+    productId?: number;
     productName: string;
     modelId: number;
     modelName?: string;
-    quantity: number;
+    quantity?: number;
+    invoiceQuantity?: number;
+    unitId?: number;
+    unitName?: string;
+    unit?: string;
+    unitConversion?: number;
+    unitQuantity?: number;
+    baseQuantity?: number;
     unitPrice: number;
     totalPrice: number;
+    registrationId?: number;
     deliveryOrderId?: number;
     seq?: number;
   }
@@ -18,7 +29,8 @@ export namespace SalesSalesInvoiceApi {
   export interface SalesInvoice {
     id?: number;
     orderDate: string;
-    orderNo: string;
+    orderNumber?: string;
+    orderNo?: string;
     customerId: number;
     customerName?: string;
     salesmanId?: number;
@@ -31,57 +43,116 @@ export namespace SalesSalesInvoiceApi {
   }
 
   export interface SalesInvoicePageParam extends PageParam {
+    orderNumber?: string;
     orderNo?: string;
     status?: number;
     customerId?: number;
   }
 }
 
-export function getSalesInvoicePage(
-  params: SalesSalesInvoiceApi.SalesInvoicePageParam,
-) {
-  return requestClient.get<PageResult<SalesSalesInvoiceApi.SalesInvoice>>(
-    '/sales/sales-invoice/page',
-    { params },
-  );
+function normalizeLine(line: Record<string, any>): SalesSalesInvoiceApi.SalesInvoiceLine {
+  return {
+    ...line,
+    sourceLineId: line.sourceLineId ?? line.deliveryLineId,
+    deliveryLineId: line.deliveryLineId ?? line.sourceLineId,
+    quantity: line.quantity ?? line.unitQuantity ?? line.invoiceQuantity ?? 0,
+    invoiceQuantity: line.invoiceQuantity ?? line.baseQuantity ?? line.quantity ?? 0,
+    unitName: line.unitName ?? line.unit,
+    unit: line.unit ?? line.unitName,
+    unitConversion: line.unitConversion ?? 1,
+    unitQuantity: line.unitQuantity ?? line.quantity ?? line.invoiceQuantity ?? 0,
+    baseQuantity:
+      line.baseQuantity ??
+      line.invoiceQuantity ??
+      (line.unitQuantity ?? line.quantity ?? 0) * (line.unitConversion ?? 1),
+  } as SalesSalesInvoiceApi.SalesInvoiceLine;
 }
 
-export function getSalesInvoice(id: number) {
-  return requestClient.get<SalesSalesInvoiceApi.SalesInvoice>(
-    '/sales/sales-invoice/get',
-    { params: { id } },
+function normalizeInvoice(item: Record<string, any>): SalesSalesInvoiceApi.SalesInvoice {
+  return {
+    ...item,
+    orderNumber: item.orderNumber ?? item.orderNo,
+    orderNo: item.orderNo ?? item.orderNumber,
+    lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
+  } as SalesSalesInvoiceApi.SalesInvoice;
+}
+
+function toRequestLine(line: SalesSalesInvoiceApi.SalesInvoiceLine) {
+  const unitConversion = Number(line.unitConversion ?? 1);
+  const unitQuantity = Number(line.unitQuantity ?? line.quantity ?? line.invoiceQuantity ?? 0);
+  const baseQuantity = Number(line.baseQuantity ?? line.invoiceQuantity ?? unitQuantity * unitConversion);
+  return {
+    ...line,
+    deliveryLineId: line.deliveryLineId ?? line.sourceLineId ?? line.deliveryOrderId,
+    invoiceQuantity: baseQuantity,
+    unitName: line.unitName ?? line.unit,
+    unitConversion,
+    unitQuantity,
+    baseQuantity,
+  };
+}
+
+function toRequest(data: SalesSalesInvoiceApi.SalesInvoice) {
+  return {
+    ...data,
+    orderNumber: data.orderNumber ?? data.orderNo,
+    lines: (data.lines ?? []).map(toRequestLine),
+  };
+}
+
+export async function getSalesInvoicePage(
+  params: SalesSalesInvoiceApi.SalesInvoicePageParam,
+) {
+  const result = await requestClient.get<PageResult<Record<string, any>>>(
+    '/sales/invoice/page',
+    {
+      params: {
+        ...params,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
   );
+  return {
+    ...result,
+    list: (result.list ?? []).map(normalizeInvoice),
+  } as PageResult<SalesSalesInvoiceApi.SalesInvoice>;
+}
+
+export async function getSalesInvoice(id: number) {
+  const result = await requestClient.get<Record<string, any>>('/sales/invoice/get', {
+    params: { id },
+  });
+  return normalizeInvoice(result);
 }
 
 export function createSalesInvoice(data: SalesSalesInvoiceApi.SalesInvoice) {
-  return requestClient.post('/sales/sales-invoice/create', data);
+  return requestClient.post('/sales/invoice/create', toRequest(data));
 }
 
 export function updateSalesInvoice(data: SalesSalesInvoiceApi.SalesInvoice) {
-  return requestClient.put('/sales/sales-invoice/update', data);
+  return requestClient.put('/sales/invoice/update', toRequest(data));
 }
 
 export function deleteSalesInvoice(id: number) {
-  return requestClient.delete('/sales/sales-invoice/delete', {
+  return requestClient.delete('/sales/invoice/delete', {
     params: { id },
   });
 }
 
 export function approveSalesInvoice(id: number) {
-  return requestClient.put('/sales/sales-invoice/approve', null, {
+  return requestClient.put('/sales/invoice/approve', null, {
     params: { id },
   });
 }
 
 export function cancelApproveSalesInvoice(id: number) {
-  return requestClient.put('/sales/sales-invoice/cancel-approve', null, {
+  return requestClient.put('/sales/invoice/cancel-approve', null, {
     params: { id },
   });
 }
 
 export function generateSalesInvoiceNumber(prefix: string, orderDate: string) {
-  return requestClient.get<string>(
-    '/sales/sales-invoice/generate-order-number',
-    { params: { prefix, orderDate } },
-  );
+  return requestClient.get<string>('/sales/invoice/generate-order-number', {
+    params: { prefix, orderDate },
+  });
 }
