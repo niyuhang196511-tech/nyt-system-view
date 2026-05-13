@@ -3,6 +3,43 @@ import type { PageParam, PageResult } from '@vben/request';
 import { requestClient } from '#/api/request';
 
 export namespace SalesPurchaseInboundApi {
+  export interface SourceSalesDelivery {
+    id: number;
+    orderNumber?: string;
+    orderDate?: string;
+    customerId?: number;
+    customerName?: string;
+  }
+
+  export interface PurchaseInboundLineFileRecord {
+    id?: number;
+    inboundId: number;
+    inboundLineId: number;
+    batchNumber: string;
+    inspectionReportUrl?: string;
+    customsDeclarationUrl?: string;
+    commodityInspectionUrl?: string;
+    disinfectionCertUrl?: string;
+    remark?: string;
+    createTime?: string;
+  }
+
+  export interface PurchaseInboundAvailableLine {
+    inboundId: number;
+    inboundOrderNumber?: string;
+    inboundOrderDate?: string;
+    inboundLineId: number;
+    productId?: number;
+    productName?: string;
+    modelId?: number;
+    modelName?: string;
+    batchNumber?: string;
+    quantity?: number;
+    availableQuantity?: number;
+    unitId?: number;
+    unitPrice?: number;
+  }
+
   export interface PurchaseInboundLine {
     id?: number;
     sourceLineId?: number;
@@ -48,6 +85,7 @@ export namespace SalesPurchaseInboundApi {
     remark?: string;
     status: number;
     totalAmount: number;
+    sourceType?: number;
     sourceSaleDeliveryId?: number;
     saleDeliveryId?: number;
     lines: PurchaseInboundLine[];
@@ -179,7 +217,10 @@ export async function getPurchaseInbound(id: number) {
 }
 
 export function createPurchaseInbound(data: SalesPurchaseInboundApi.PurchaseInbound) {
-  return requestClient.post('/sales/purchase-inbound/create', toRequest(data));
+  const payload = toRequest(data) as Record<string, any>;
+  delete payload.orderNumber;
+  delete payload.orderNo;
+  return requestClient.post('/sales/purchase-inbound/create', payload);
 }
 
 export function updatePurchaseInbound(data: SalesPurchaseInboundApi.PurchaseInbound) {
@@ -217,4 +258,40 @@ export function getAvailableBySupplier(supplierId: number) {
     { params: { supplierId } },
     )
     .then((list) => (list ?? []).map(normalizeOrder));
+}
+
+export function getAvailableSalesDeliveriesBySupplier(supplierId: number) {
+  return requestClient.get<SalesPurchaseInboundApi.SourceSalesDelivery[]>(
+    '/sales/delivery/available-by-customer',
+    { params: { customerId: supplierId } },
+  );
+}
+
+export function getAvailableInboundLinesBySupplier(
+  supplierId: number,
+  currentReturnId?: number,
+) {
+  return requestClient.get<SalesPurchaseInboundApi.PurchaseInboundAvailableLine[]>(
+    '/sales/purchase-inbound/available-lines-by-supplier',
+    { params: { supplierId, currentReturnId } },
+  );
+}
+
+export function getInboundLineFileRecordList(inboundLineId: number) {
+  return requestClient.get<SalesPurchaseInboundApi.PurchaseInboundLineFileRecord[]>(
+    '/sales/purchase-inbound/line-file-record/list',
+    { params: { inboundLineId } },
+  );
+}
+
+export function saveInboundLineFileRecord(
+  data: SalesPurchaseInboundApi.PurchaseInboundLineFileRecord,
+) {
+  return requestClient.post<number>('/sales/purchase-inbound/line-file-record/save', data);
+}
+
+export function deleteInboundLineFileRecord(id: number) {
+  return requestClient.delete('/sales/purchase-inbound/line-file-record/delete', {
+    params: { id },
+  });
 }

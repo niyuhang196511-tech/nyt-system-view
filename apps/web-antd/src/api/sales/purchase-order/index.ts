@@ -3,22 +3,33 @@ import type { PageParam, PageResult } from '@vben/request';
 import { requestClient } from '#/api/request';
 
 export namespace SalesPurchaseOrderApi {
+  export interface ProductModelLite {
+    id: number;
+    modelName: string;
+    modelCode?: string;
+    productId?: number;
+    productName?: string;
+  }
+
   export interface PurchaseOrderLine {
     id?: number;
-    sourceLineId?: number;
+    sourceDeliveryLineId?: number;
     productId?: number;
     productName: string;
     modelId: number;
     modelName?: string;
+    modelCode?: string;
     quantity: number;
     unitId?: number;
     unitName?: string;
-    unit?: string;
     unitConversion?: number;
     unitQuantity?: number;
     baseQuantity?: number;
     unitPrice: number;
     totalPrice: number;
+    processedQuantity?: number;
+    remainingQuantity?: number;
+    processedStatus?: number;
     seq?: number;
   }
 
@@ -26,7 +37,6 @@ export namespace SalesPurchaseOrderApi {
     id?: number;
     orderDate: string;
     orderNumber?: string;
-    orderNo?: string;
     supplierId: number;
     supplierName?: string;
     salesmanId?: number;
@@ -42,132 +52,133 @@ export namespace SalesPurchaseOrderApi {
 
   export interface PurchaseOrderPageParam extends PageParam {
     orderNumber?: string;
-    orderNo?: string;
     status?: number;
     supplierId?: number;
   }
 }
 
-function toBackEnum(val?: number) {
-  if (val == null) {
-    return val;
-  }
-  return val <= 0 ? val + 1 : val;
-}
-
-function toFrontEnum(val?: number) {
-  if (val == null) {
-    return val;
-  }
-  return val >= 1 ? val - 1 : val;
-}
-
-function normalizeLine(line: Record<string, any>): SalesPurchaseOrderApi.PurchaseOrderLine {
-  return {
-    ...line,
-    sourceLineId: line.sourceLineId ?? line.sourceDeliveryLineId,
-    unitName: line.unitName ?? line.unit,
-    unit: line.unit ?? line.unitName,
-    unitConversion: line.unitConversion ?? 1,
-    unitQuantity: line.unitQuantity ?? line.quantity ?? 0,
-    baseQuantity:
-      line.baseQuantity ?? (line.unitQuantity ?? line.quantity ?? 0) * (line.unitConversion ?? 1),
-  } as SalesPurchaseOrderApi.PurchaseOrderLine;
-}
-
-function normalizeOrder(item: Record<string, any>): SalesPurchaseOrderApi.PurchaseOrder {
-  return {
-    ...item,
-    orderNumber: item.orderNumber ?? item.orderNo,
-    orderNo: item.orderNo ?? item.orderNumber,
-    sourceSalesDeliveryIds:
-      item.sourceSalesDeliveryIds ??
-      (item.sourceSalesDeliveryId ? [item.sourceSalesDeliveryId] : []),
-    paymentMethod: toFrontEnum(item.paymentMethod) ?? 0,
-    invoiceType: toFrontEnum(item.invoiceType) ?? 0,
-    lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
-  } as SalesPurchaseOrderApi.PurchaseOrder;
-}
-
-function toRequestLine(line: SalesPurchaseOrderApi.PurchaseOrderLine) {
-  const unitConversion = Number(line.unitConversion ?? 1);
-  const unitQuantity = Number(line.unitQuantity ?? line.quantity ?? 0);
-  const baseQuantity = Number(line.baseQuantity ?? unitQuantity * unitConversion);
-  return {
-    ...line,
-    sourceDeliveryLineId: line.sourceLineId,
-    quantity: baseQuantity,
-    unitName: line.unitName ?? line.unit,
-    unitConversion,
-    unitQuantity,
-    baseQuantity,
-  };
-}
-
-function toRequest(data: SalesPurchaseOrderApi.PurchaseOrder) {
-  return {
-    ...data,
-    orderNumber: data.orderNumber ?? data.orderNo,
-    sourceSalesDeliveryIds: data.sourceSalesDeliveryIds ?? [],
-    paymentMethod: toBackEnum(data.paymentMethod),
-    invoiceType: toBackEnum(data.invoiceType),
-    lines: (data.lines ?? []).map(toRequestLine),
-  };
-}
-
+/**
+ * 分页查询采购订单。
+ */
 export async function getPurchaseOrderPage(
   params: SalesPurchaseOrderApi.PurchaseOrderPageParam,
 ) {
-  const result = await requestClient.get<PageResult<Record<string, any>>>(
+  return requestClient.get<PageResult<SalesPurchaseOrderApi.PurchaseOrder>>(
     '/sales/purchase-order/page',
+    { params },
+  );
+}
+
+/**
+ * 查询采购订单详情。
+ */
+export async function getPurchaseOrder(id: number) {
+  return requestClient.get<SalesPurchaseOrderApi.PurchaseOrder>(
+    '/sales/purchase-order/get',
     {
-      params: {
-        ...params,
-        orderNumber: params.orderNumber ?? params.orderNo,
-      },
+      params: { id },
     },
   );
-  return {
-    ...result,
-    list: (result.list ?? []).map(normalizeOrder),
-  } as PageResult<SalesPurchaseOrderApi.PurchaseOrder>;
 }
 
-export async function getPurchaseOrder(id: number) {
-  const result = await requestClient.get<Record<string, any>>('/sales/purchase-order/get', {
-    params: { id },
-  });
-  return normalizeOrder(result);
-}
-
+/**
+ * 创建采购订单。
+ *
+ * 订单编号由后端按订单日期自动生成，前端创建时不上传 orderNumber/orderNo。
+ */
 export function createPurchaseOrder(data: SalesPurchaseOrderApi.PurchaseOrder) {
-  return requestClient.post('/sales/purchase-order/create', toRequest(data));
+  const payload = { ...data };
+  delete payload.orderNumber;
+  return requestClient.post('/sales/purchase-order/create', payload);
 }
 
+/**
+ * 更新采购订单。
+ */
 export function updatePurchaseOrder(data: SalesPurchaseOrderApi.PurchaseOrder) {
-  return requestClient.put('/sales/purchase-order/update', toRequest(data));
+  return requestClient.put('/sales/purchase-order/update', data);
 }
 
+/**
+ * 删除采购订单。
+ */
 export function deletePurchaseOrder(id: number) {
   return requestClient.delete('/sales/purchase-order/delete', {
     params: { id },
   });
 }
 
+/**
+ * 审核采购订单。
+ */
 export function approvePurchaseOrder(id: number) {
   return requestClient.put('/sales/purchase-order/approve', null, {
     params: { id },
   });
 }
 
+/**
+ * 取消审核采购订单。
+ */
 export function cancelApprovePurchaseOrder(id: number) {
   return requestClient.put('/sales/purchase-order/cancel-approve', null, {
     params: { id },
   });
 }
 
+/**
+ * 兼容旧接口：按前缀和日期生成采购订单号。
+ */
 export function generatePurchaseOrderNumber(prefix: string, orderDate: string) {
-  return requestClient.get<string>('/sales/purchase-order/generate-order-number', {
-    params: { prefix, orderDate },
+  return requestClient.get<string>(
+    '/sales/purchase-order/generate-order-number',
+    {
+      params: { prefix, orderDate },
+    },
+  );
+}
+
+/**
+ * 校验供应商是否具备型号经营范围。
+ */
+export function checkPurchaseOrderModelScope(
+  supplierId: number,
+  modelId: number,
+) {
+  return requestClient.get<boolean>('/sales/purchase-order/check-model-scope', {
+    params: { supplierId, modelId },
+  });
+}
+
+/**
+ * 查询供应商+型号最近一条已审核采购价。
+ */
+export function fetchPurchaseOrderLatestPrice(
+  supplierId: number,
+  modelId: number,
+) {
+  return requestClient.get<null | {
+    orderDate: string;
+    orderId: number;
+    unitPrice: number;
+  }>('/sales/purchase-order/latest-price', {
+    params: { supplierId, modelId },
+  });
+}
+
+/**
+ * 查询最近采购型号（默认候选）。
+ */
+export function getPurchaseOrderRecentModels(limit = 20) {
+  return requestClient.get<
+    {
+      modelCode?: string;
+      modelId: number;
+      modelName: string;
+      productId?: number;
+      productName?: string;
+    }[]
+  >('/sales/purchase-order/recent-models', {
+    params: { limit },
   });
 }

@@ -1,19 +1,14 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { CompanyCooperationApi } from '#/api/company/cooperation';
 
-import { requestClient } from '#/api/request';
+import { getCooperationList } from '#/api/company/cooperation';
+import { centerColumns } from '#/views/sales/common/table';
 
-export function getCooperationList() {
-  return requestClient.get<CompanyCooperationApi.Cooperation[]>(
-    '/company/cooperation/simple-list',
-  );
-}
+import {
+  STATUS_OPTIONS,
+} from '#/views/sales/common/constants';
 
-export const STATUS_OPTIONS = [
-  { label: '待审核', value: 0 },
-  { label: '审核通过', value: 1 },
-];
+
 
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -52,7 +47,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
 }
 
 export function useGridColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'checkbox', width: 50, fixed: 'left' },
     { field: 'orderNo', title: '单据编号', width: 180, fixed: 'left' },
     { field: 'supplierName', title: '供应商', minWidth: 150 },
@@ -81,7 +76,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }
 
 export function useFormSchema(): VbenFormSchema[] {
@@ -126,6 +121,39 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
+      fieldName: 'sourceType',
+      label: '入库来源',
+      component: 'Select',
+      defaultValue: 1,
+      componentProps: {
+        options: [
+          { label: '供应商手工录入', value: 1 },
+          { label: '合作单位销货单', value: 2 },
+        ],
+        placeholder: '请选择入库来源',
+        class: 'w-full',
+      },
+      rules: 'required',
+    },
+    {
+      fieldName: 'sourceSaleDeliveryId',
+      label: '来源销货单',
+      component: 'Select',
+      componentProps: {
+        options: [],
+        placeholder: '请选择来源销货单',
+        class: 'w-full',
+        showSearch: true,
+        allowClear: true,
+      },
+      dependencies: {
+        triggerFields: ['sourceType'],
+        show(values) {
+          return Number(values.sourceType) === 2;
+        },
+      },
+    },
+    {
       fieldName: 'remark',
       label: '备注',
       component: 'Textarea',
@@ -133,13 +161,13 @@ export function useFormSchema(): VbenFormSchema[] {
         placeholder: '请输入备注',
         autoSize: { minRows: 2, maxRows: 4 },
       },
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'lines',
       label: '入库明细',
       component: 'Input',
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'totalAmount',
@@ -155,42 +183,42 @@ export function useFormSchema(): VbenFormSchema[] {
 }
 
 export function useFormItemColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'seq', title: '序号', width: 50, fixed: 'left' },
     {
       field: 'productName',
       title: '产品名称',
-      minWidth: 130,
+      width: 180,
       slots: { default: 'productName' },
     },
     {
       field: 'modelId',
       title: '产品型号',
-      minWidth: 130,
+      width: 220,
       slots: { default: 'modelId' },
     },
     {
       field: 'batchNo',
       title: '批次号',
-      width: 120,
+      width: 150,
       slots: { default: 'batchNo' },
     },
     {
       field: 'quantity',
       title: '数量',
-      width: 90,
+      width: 110,
       slots: { default: 'quantity' },
     },
     {
       field: 'unit',
       title: '单位',
-      width: 90,
+      width: 110,
       slots: { default: 'unit' },
     },
     {
       field: 'unitPrice',
       title: '单价',
-      width: 100,
+      width: 130,
       slots: { default: 'unitPrice' },
     },
     {
@@ -220,25 +248,25 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
     {
       field: 'qtyMatch',
       title: '数量符合',
-      width: 90,
+      width: 220,
       slots: { default: 'qtyMatch' },
     },
     {
       field: 'packagingMatch',
       title: '包装符合',
-      width: 90,
+      width: 220,
       slots: { default: 'packagingMatch' },
     },
     {
       field: 'expiryMatch',
       title: '效期符合',
-      width: 90,
+      width: 220,
       slots: { default: 'expiryMatch' },
     },
     {
       field: 'transportMatch',
       title: '运输符合',
-      width: 90,
+      width: 220,
       slots: { default: 'transportMatch' },
     },
     {
@@ -250,26 +278,26 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
     {
       field: 'customsDeclaration',
       title: '报关单',
-      width: 100,
+      width: 140,
       slots: { default: 'customsDeclaration' },
     },
     {
       field: 'commodityInspectionReport',
       title: '商检报告',
-      width: 100,
+      width: 140,
       slots: { default: 'commodityInspectionReport' },
     },
     {
       field: 'disinfectionCertificate',
       title: '消杀证明',
-      width: 100,
+      width: 140,
       slots: { default: 'disinfectionCertificate' },
     },
     {
       title: '操作',
-      width: 70,
+      width: 120,
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }

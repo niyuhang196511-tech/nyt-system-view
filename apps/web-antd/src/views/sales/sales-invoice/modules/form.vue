@@ -2,6 +2,7 @@
 import type { SalesSalesInvoiceApi } from '#/api/sales/sales-invoice';
 
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
@@ -10,13 +11,16 @@ import { message } from 'ant-design-vue';
 import { useVbenForm } from '#/adapter/form';
 import {
   createSalesInvoice,
-  generateSalesInvoiceNumber,
   getSalesInvoice,
   updateSalesInvoice,
 } from '#/api/sales/sales-invoice';
 import { $t } from '#/locales';
 
-import { fetchOrderPrefixes } from '../../composables/useOrderNumber';
+import {
+  getCurrentOrderDate,
+  initOrderNumber,
+  SALES_ORDER_TYPE,
+} from '../../composables/useOrderNumber';
 import { useFormSchema } from '../data';
 import SalesInvoiceItemForm from './item-form.vue';
 
@@ -24,6 +28,8 @@ const emit = defineEmits(['success']);
 const formData = ref<SalesSalesInvoiceApi.SalesInvoice>();
 const formType = ref('');
 const itemFormRef = ref<InstanceType<typeof SalesInvoiceItemForm>>();
+
+const router = useRouter();
 
 /* eslint-disable unicorn/no-nested-ternary */
 const getTitle = computed(() =>
@@ -39,7 +45,7 @@ const [Form, formApi] = useVbenForm({
     componentProps: { class: 'w-full' },
     labelWidth: 100,
   },
-  wrapperClass: 'grid-cols-3',
+  wrapperClass: 'grid-cols-1 md:grid-cols-3',
   layout: 'vertical',
   schema: useFormSchema(),
   showDefaultActions: false,
@@ -55,15 +61,23 @@ const [Form, formApi] = useVbenForm({
 });
 
 /** 重新生成发票编号 */
-async function regenerateOrderNo(orderDate: string) {
-  const prefixes = await fetchOrderPrefixes();
-  const found = prefixes.find((p) => p.orderType === 'SALES_INVOICE');
-  if (!found) {
-    message.warning('未配置销售发票前缀');
-    return;
+async function handleMissingPrefix() {
+  await modalApi.close();
+  try {
+    await router.push('/company/order-prefix');
+  } catch {
+    message.warning('未配置订单前缀，请先完成前缀配置');
   }
-  const no = await generateSalesInvoiceNumber(found.prefixCode, orderDate);
-  formApi.setValues({ orderNo: no });
+}
+async function regenerateOrderNo(orderDate: string) {
+  await initOrderNumber({
+    orderType: SALES_ORDER_TYPE.SALE_INVOICE_ORDER,
+    orderDate,
+    setOrderNo: (no) => formApi.setValues({ orderNo: no }),
+    onMissingPrefix: handleMissingPrefix,
+    missingPrefixMessage: '未配置销售发票前缀',
+    generationFailedMessage: '销售发票编号生成失败，请稍后重试',
+  });
 }
 
 /** 更新开票明细 */
@@ -117,7 +131,7 @@ const [Modal, modalApi] = useVbenModal({
     formType.value = data.type;
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getCurrentOrderDate();
       await formApi.setValues({ orderDate: today });
       await regenerateOrderNo(today);
       return;
@@ -136,7 +150,7 @@ const [Modal, modalApi] = useVbenModal({
 <template>
   <Modal
     :title="getTitle"
-    class="w-3/4"
+    class="w-full"
     :show-confirm-button="formType !== 'detail'"
   >
     <Form class="mx-3">

@@ -131,7 +131,10 @@ export async function getSalesReturn(id: number) {
 }
 
 export function createSalesReturn(data: SalesSalesReturnApi.SalesReturn) {
-  return requestClient.post('/sales/sales-return/create', toRequest(data));
+  const payload = toRequest(data) as Record<string, any>;
+  delete payload.orderNumber;
+  delete payload.orderNo;
+  return requestClient.post('/sales/sales-return/create', payload);
 }
 
 export function updateSalesReturn(data: SalesSalesReturnApi.SalesReturn) {

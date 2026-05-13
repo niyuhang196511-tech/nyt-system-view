@@ -1,27 +1,17 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { CompanyCooperationApi } from '#/api/company/cooperation';
 
-import { requestClient } from '#/api/request';
+import { getCooperationList } from '#/api/company/cooperation';
+import { centerColumns } from '#/views/sales/common/table';
+
+import {
+  INVOICE_TYPE_OPTIONS,
+  STATUS_OPTIONS,
+} from '#/views/sales/common/constants';
 
 /** 获取合作公司列表 (供客户下拉) */
-export function getCooperationList() {
-  return requestClient.get<CompanyCooperationApi.Cooperation[]>(
-    '/company/cooperation/simple-list',
-  );
-}
 
-/** 开票类型选项 */
-export const INVOICE_TYPE_OPTIONS = [
-  { label: '专票', value: 0 },
-  { label: '普票', value: 1 },
-];
 
-/** 状态选项 */
-export const STATUS_OPTIONS = [
-  { label: '待审核', value: 0 },
-  { label: '审核通过', value: 1 },
-];
 
 /** 列表搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
@@ -62,7 +52,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
 
 /** 列表表格列 */
 export function useGridColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'checkbox', width: 50, fixed: 'left' },
     { field: 'orderNo', title: '发票编号', width: 180, fixed: 'left' },
     { field: 'customerName', title: '客户', minWidth: 150 },
@@ -98,7 +88,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }
 
 /** 弹窗表单字段 */
@@ -162,13 +152,13 @@ export function useFormSchema(): VbenFormSchema[] {
         placeholder: '请输入备注',
         autoSize: { minRows: 2, maxRows: 4 },
       },
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'lines',
       label: '开票明细',
       component: 'Input',
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'totalAmount',
@@ -185,7 +175,7 @@ export function useFormSchema(): VbenFormSchema[] {
 
 /** 明细表格列 */
 export function useFormItemColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'seq', title: '序号', width: 50, fixed: 'left' },
     {
       field: 'productName',
@@ -229,5 +219,5 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }

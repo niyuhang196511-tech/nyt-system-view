@@ -23,6 +23,7 @@ defineOptions({ name: 'SalesSalesReturn' });
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
   destroyOnClose: true,
+  fullscreen: true,
 });
 
 /** 刷新表格 */
@@ -80,6 +81,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     columns: useGridColumns(),
     height: 'auto',
     keepSource: true,
+    autoResize: true,
+    scrollX: { enabled: true },
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {

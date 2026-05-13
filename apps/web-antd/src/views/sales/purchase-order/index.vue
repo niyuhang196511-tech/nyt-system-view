@@ -11,9 +11,11 @@ import {
   approvePurchaseOrder,
   cancelApprovePurchaseOrder,
   deletePurchaseOrder,
+  getPurchaseOrder,
   getPurchaseOrderPage,
 } from '#/api/sales/purchase-order';
 import { $t } from '#/locales';
+import { exportPurchaseOrderDocx } from '#/utils/docx/purchase-order';
 
 import { useGridColumns, useGridFormSchema } from './data';
 import Form from './modules/form.vue';
@@ -24,24 +26,26 @@ defineOptions({ name: 'SalesPurchaseOrder' });
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
   destroyOnClose: true,
+  draggable: true,
+  fullscreen: true,
 });
 
-/** 刷新表格 */
+/** 刷新采购订单列表数据 */
 function handleRefresh() {
   gridApi.query();
 }
 
-/** 新增采购订单 */
+/** 打开新增采购订单弹窗 */
 function handleCreate() {
   formModalApi.setData({ type: 'create' }).open();
 }
 
-/** 编辑采购订单 */
+/** 打开编辑采购订单弹窗 */
 function handleEdit(row: SalesPurchaseOrderApi.PurchaseOrder) {
   formModalApi.setData({ type: 'edit', id: row.id }).open();
 }
 
-/** 查看详情 */
+/** 打开采购订单详情弹窗 */
 function handleDetail(row: SalesPurchaseOrderApi.PurchaseOrder) {
   formModalApi.setData({ type: 'detail', id: row.id }).open();
 }
@@ -85,6 +89,17 @@ async function handleCancelApprove(row: SalesPurchaseOrderApi.PurchaseOrder) {
   }
 }
 
+/** 导出采购订单 Word */
+async function handleExportDocx(row: SalesPurchaseOrderApi.PurchaseOrder) {
+  const hide = message.loading({ content: '正在生成文档...', duration: 0 });
+  try {
+    const detail = await getPurchaseOrder(row.id!);
+    await exportPurchaseOrderDocx(detail);
+  } finally {
+    hide();
+  }
+}
+
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
     schema: useGridFormSchema(),
@@ -93,6 +108,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     columns: useGridColumns(),
     height: 'auto',
     keepSource: true,
+    autoResize: true,
+    scrollX: { enabled: true },
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
@@ -157,7 +174,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['sales:purchase-order:approve'],
               ifShow: () => row.status === 0,
               popConfirm: {
-                title: `确认审核订单 ${row.orderNo} 吗？`,
+                title: `确认审核订单 ${row.orderNumber} 吗？`,
                 confirm: handleApprove.bind(null, row),
               },
             },
@@ -167,9 +184,15 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['sales:purchase-order:approve'],
               ifShow: () => row.status === 1,
               popConfirm: {
-                title: `确认取消审核订单 ${row.orderNo} 吗？`,
+                title: `确认取消审核订单 ${row.orderNumber} 吗？`,
                 confirm: handleCancelApprove.bind(null, row),
               },
+            },
+            {
+              label: '导出Word',
+              type: 'link',
+              auth: ['sales:purchase-order:query'],
+              onClick: handleExportDocx.bind(null, row),
             },
             {
               label: $t('common.delete'),
@@ -178,7 +201,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['sales:purchase-order:delete'],
               ifShow: () => row.status === 0,
               popConfirm: {
-                title: $t('ui.actionMessage.deleteConfirm', [row.orderNo]),
+                title: $t('ui.actionMessage.deleteConfirm', [row.orderNumber]),
                 confirm: handleDelete.bind(null, row.id!),
               },
             },

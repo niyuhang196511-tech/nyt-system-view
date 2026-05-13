@@ -164,12 +164,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: '批量删除',
               type: 'primary',
               danger: true,
-              disabled: isEmpty(checkedIds),
+              disabled: isEmpty(checkedIds.value),
               icon: ACTION_ICON.DELETE,
               auth: ['erp:sale-order:delete'],
               popConfirm: {
                 title: `是否删除所选中数据？`,
-                confirm: handleDelete.bind(null, checkedIds),
+                confirm: () => handleDelete([...checkedIds.value]),
               },
             },
           ]"

@@ -27,6 +27,12 @@ export function useFormSchema(): VbenFormSchema[] {
         options: getDictOptions(DICT_TYPE.COMPANY_ORDER_PREFIX_TYPE, 'number'),
         placeholder: '请选择订单类型',
       },
+      dependencies: {
+        triggerFields: ['id'],
+        disabled(values) {
+          return !!values.id;
+        },
+      },
     },
     {
       fieldName: 'orderPrefix',

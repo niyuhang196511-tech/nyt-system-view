@@ -6,10 +6,12 @@ export namespace SalesSalesOrderApi {
   export interface SalesOrderLine {
     id?: number;
     sourceLineId?: number;
+    sourcePurchaseLineId?: number;
     productId?: number;
     productName: string;
     modelId: number;
     modelName?: string;
+    modelCode?: string;
     quantity: number;
     unitId?: number;
     unitName?: string;
@@ -48,24 +50,121 @@ export namespace SalesSalesOrderApi {
     status?: number;
     customerId?: number;
   }
+
+  export interface SourcePurchaseOrderLine {
+    id?: number;
+    orderId?: number;
+    productId?: number;
+    productName: string;
+    modelId: number;
+    modelName?: string;
+    modelCode?: string;
+    quantity: number;
+    unitId?: number;
+    unitName?: string;
+    unitConversion?: number;
+    unitQuantity?: number;
+    baseQuantity?: number;
+    unitPrice: number;
+    totalPrice: number;
+    processedQuantity?: number;
+    remainingQuantity?: number;
+    processedStatus?: number;
+  }
+
+  export interface SourcePurchaseOrder {
+    id?: number;
+    orderDate: string;
+    orderNumber?: string;
+    supplierId: number;
+    supplierName?: string;
+    companyId?: number;
+    customerName?: string;
+    paymentMethod?: number;
+    invoiceType?: number;
+    status: number;
+    totalAmount: number;
+    lines?: SourcePurchaseOrderLine[];
+  }
+
+  export interface SourcePurchaseCompany {
+    companyId: number;
+    companyName?: string;
+    orderCount: number;
+  }
+
+  export interface SourcePurchaseOrderPageParam extends PageParam {
+    companyId?: number;
+  }
 }
 
-function normalizeLine(line: Record<string, any>): SalesSalesOrderApi.SalesOrderLine {
+function toTwoDigits(value: number) {
+  return `${value}`.padStart(2, '0');
+}
+
+function normalizeDateValue(value: any): string | undefined {
+  if (!value) {
+    return undefined;
+  }
+  if (typeof value === 'string') {
+    return value.slice(0, 10);
+  }
+  if (typeof value === 'number') {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+      return undefined;
+    }
+    return `${date.getFullYear()}-${toTwoDigits(date.getMonth() + 1)}-${toTwoDigits(date.getDate())}`;
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      return undefined;
+    }
+    return `${value.getFullYear()}-${toTwoDigits(value.getMonth() + 1)}-${toTwoDigits(value.getDate())}`;
+  }
+  if (Array.isArray(value) && value.length >= 3) {
+    const [year, month, day] = value.map((item) => Number(item));
+    if ([year, month, day].some((item) => Number.isNaN(item))) {
+      return undefined;
+    }
+    return `${year}-${toTwoDigits(month)}-${toTwoDigits(day)}`;
+  }
+  if (typeof value === 'object') {
+    const year = Number(value.year);
+    const month = Number(value.monthValue ?? value.month);
+    const day = Number(value.dayOfMonth ?? value.day);
+    if ([year, month, day].some((item) => Number.isNaN(item))) {
+      return undefined;
+    }
+    return `${year}-${toTwoDigits(month)}-${toTwoDigits(day)}`;
+  }
+  return undefined;
+}
+
+function normalizeLine(
+  line: Record<string, any>,
+): SalesSalesOrderApi.SalesOrderLine {
   return {
     ...line,
     sourceLineId: line.sourceLineId ?? line.sourcePurchaseLineId,
+    sourcePurchaseLineId: line.sourcePurchaseLineId ?? line.sourceLineId,
     unitName: line.unitName ?? line.unit,
     unit: line.unit ?? line.unitName,
     unitConversion: line.unitConversion ?? 1,
     unitQuantity: line.unitQuantity ?? line.quantity ?? 0,
     baseQuantity:
-      line.baseQuantity ?? (line.unitQuantity ?? line.quantity ?? 0) * (line.unitConversion ?? 1),
+      line.baseQuantity ??
+      (line.unitQuantity ?? line.quantity ?? 0) * (line.unitConversion ?? 1),
   } as SalesSalesOrderApi.SalesOrderLine;
 }
 
-function normalizeOrder(item: Record<string, any>): SalesSalesOrderApi.SalesOrder {
+function normalizeOrder(
+  item: Record<string, any>,
+): SalesSalesOrderApi.SalesOrder {
+  const orderDate = normalizeDateValue(item.orderDate);
   return {
     ...item,
+    ...(orderDate ? { orderDate } : {}),
     orderNumber: item.orderNumber ?? item.orderNo,
     orderNo: item.orderNo ?? item.orderNumber,
     sourcePurchaseOrderIds:
@@ -77,17 +176,21 @@ function normalizeOrder(item: Record<string, any>): SalesSalesOrderApi.SalesOrde
       item.sourcePurchaseOrderIds.length > 0
         ? item.sourcePurchaseOrderIds[0]
         : undefined),
-    lines: Array.isArray(item.lines) ? item.lines.map(normalizeLine) : [],
+    lines: Array.isArray(item.lines)
+      ? item.lines.map((line) => normalizeLine(line))
+      : [],
   } as SalesSalesOrderApi.SalesOrder;
 }
 
 function toRequestLine(line: SalesSalesOrderApi.SalesOrderLine) {
   const unitConversion = Number(line.unitConversion ?? 1);
   const unitQuantity = Number(line.unitQuantity ?? line.quantity ?? 0);
-  const baseQuantity = Number(line.baseQuantity ?? unitQuantity * unitConversion);
+  const baseQuantity = Number(
+    line.baseQuantity ?? unitQuantity * unitConversion,
+  );
   return {
     ...line,
-    sourcePurchaseLineId: line.sourceLineId,
+    sourcePurchaseLineId: line.sourcePurchaseLineId ?? line.sourceLineId,
     quantity: baseQuantity,
     unitName: line.unitName ?? line.unit,
     unitConversion,
@@ -97,8 +200,10 @@ function toRequestLine(line: SalesSalesOrderApi.SalesOrderLine) {
 }
 
 function toRequest(data: SalesSalesOrderApi.SalesOrder) {
+  const orderDate = normalizeDateValue(data.orderDate);
   return {
     ...data,
+    ...(orderDate ? { orderDate } : {}),
     orderNumber: data.orderNumber ?? data.orderNo,
     sourcePurchaseOrderIds:
       data.sourcePurchaseOrderIds ??
@@ -108,11 +213,13 @@ function toRequest(data: SalesSalesOrderApi.SalesOrder) {
       (data.sourcePurchaseOrderIds && data.sourcePurchaseOrderIds.length > 0
         ? data.sourcePurchaseOrderIds[0]
         : undefined),
-    lines: (data.lines ?? []).map(toRequestLine),
+    lines: (data.lines ?? []).map((line) => toRequestLine(line)),
   };
 }
 
-export async function getSalesOrderPage(params: SalesSalesOrderApi.SalesOrderPageParam) {
+export async function getSalesOrderPage(
+  params: SalesSalesOrderApi.SalesOrderPageParam,
+) {
   const result = await requestClient.get<PageResult<Record<string, any>>>(
     '/sales/sales-order/page',
     {
@@ -124,19 +231,49 @@ export async function getSalesOrderPage(params: SalesSalesOrderApi.SalesOrderPag
   );
   return {
     ...result,
-    list: (result.list ?? []).map(normalizeOrder),
+    list: (result.list ?? []).map((item) => normalizeOrder(item)),
   } as PageResult<SalesSalesOrderApi.SalesOrder>;
 }
 
 export async function getSalesOrder(id: number) {
-  const result = await requestClient.get<Record<string, any>>('/sales/sales-order/get', {
-    params: { id },
-  });
+  const result = await requestClient.get<Record<string, any>>(
+    '/sales/sales-order/get',
+    {
+      params: { id },
+    },
+  );
   return normalizeOrder(result);
 }
 
+export async function getSourcePurchaseOrderPage(
+  params: SalesSalesOrderApi.SourcePurchaseOrderPageParam,
+) {
+  return requestClient.get<PageResult<SalesSalesOrderApi.SourcePurchaseOrder>>(
+    '/sales/sales-order/source-purchase-orders/page',
+    { params },
+  );
+}
+
+export async function getSourcePurchaseCompanies() {
+  return requestClient.get<SalesSalesOrderApi.SourcePurchaseCompany[]>(
+    '/sales/sales-order/source-purchase-companies/list',
+  );
+}
+
+export async function getSourcePurchaseOrder(id: number) {
+  return requestClient.get<SalesSalesOrderApi.SourcePurchaseOrder>(
+    '/sales/sales-order/source-purchase-orders/get',
+    {
+      params: { id },
+    },
+  );
+}
+
 export function createSalesOrder(data: SalesSalesOrderApi.SalesOrder) {
-  return requestClient.post('/sales/sales-order/create', toRequest(data));
+  const payload = toRequest(data) as Record<string, any>;
+  delete payload.orderNumber;
+  delete payload.orderNo;
+  return requestClient.post('/sales/sales-order/create', payload);
 }
 
 export function updateSalesOrder(data: SalesSalesOrderApi.SalesOrder) {

@@ -24,6 +24,8 @@ defineOptions({ name: 'SalesSalesOrder' });
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
   destroyOnClose: true,
+  draggable: true,
+  fullscreen: true,
 });
 
 function handleRefresh() {
@@ -86,6 +88,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     columns: useGridColumns(),
     height: 'auto',
     keepSource: true,
+    autoResize: true,
+    scrollX: { enabled: true },
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {

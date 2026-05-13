@@ -133,7 +133,10 @@ export async function getSalesInvoice(id: number) {
 }
 
 export function createSalesInvoice(data: SalesSalesInvoiceApi.SalesInvoice) {
-  return requestClient.post('/sales/invoice/create', toRequest(data));
+  const payload = toRequest(data) as Record<string, any>;
+  delete payload.orderNumber;
+  delete payload.orderNo;
+  return requestClient.post('/sales/invoice/create', payload);
 }
 
 export function updateSalesInvoice(data: SalesSalesInvoiceApi.SalesInvoice) {

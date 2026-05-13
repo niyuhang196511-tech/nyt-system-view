@@ -2,6 +2,7 @@
 import type { SalesPurchaseInboundApi } from '#/api/sales/purchase-inbound';
 
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
@@ -10,13 +11,17 @@ import { message } from 'ant-design-vue';
 import { useVbenForm } from '#/adapter/form';
 import {
   createPurchaseInbound,
-  generatePurchaseInboundNumber,
+  getAvailableSalesDeliveriesBySupplier,
   getPurchaseInbound,
   updatePurchaseInbound,
 } from '#/api/sales/purchase-inbound';
 import { $t } from '#/locales';
 
-import { fetchOrderPrefixes } from '../../composables/useOrderNumber';
+import {
+  getCurrentOrderDate,
+  initOrderNumber,
+  SALES_ORDER_TYPE,
+} from '../../composables/useOrderNumber';
 import { useFormSchema } from '../data';
 import PurchaseInboundItemForm from './item-form.vue';
 
@@ -24,6 +29,9 @@ const emit = defineEmits(['success']);
 const formData = ref<SalesPurchaseInboundApi.PurchaseInbound>();
 const formType = ref('');
 const itemFormRef = ref<InstanceType<typeof PurchaseInboundItemForm>>();
+
+const router = useRouter();
+const sourceDeliveryOptions = ref<{ label: string; value: number }[]>([]);
 
 /* eslint-disable unicorn/no-nested-ternary */
 const getTitle = computed(() =>
@@ -39,7 +47,7 @@ const [Form, formApi] = useVbenForm({
     componentProps: { class: 'w-full' },
     labelWidth: 100,
   },
-  wrapperClass: 'grid-cols-3',
+  wrapperClass: 'grid-cols-1 md:grid-cols-3',
   layout: 'vertical',
   schema: useFormSchema(),
   showDefaultActions: false,
@@ -51,18 +59,38 @@ const [Form, formApi] = useVbenForm({
     ) {
       await regenerateOrderNo(values.orderDate);
     }
+    if (changedFields.includes('sourceType')) {
+      if (Number(values.sourceType) === 1) {
+        formApi.setValues({
+          sourceSaleDeliveryId: undefined,
+          saleDeliveryId: undefined,
+        });
+      }
+      await reloadSourceDeliveryOptions(values as Record<string, any>);
+    }
+    if (changedFields.includes('supplierId')) {
+      await reloadSourceDeliveryOptions(values as Record<string, any>);
+    }
   },
 });
 
-async function regenerateOrderNo(orderDate: string) {
-  const prefixes = await fetchOrderPrefixes();
-  const found = prefixes.find((p) => p.orderType === 'PURCHASE_INBOUND');
-  if (!found) {
-    message.warning('未配置采购入库前缀');
-    return;
+async function handleMissingPrefix() {
+  await modalApi.close();
+  try {
+    await router.push('/company/order-prefix');
+  } catch {
+    message.warning('未配置订单前缀，请先完成前缀配置');
   }
-  const no = await generatePurchaseInboundNumber(found.prefixCode, orderDate);
-  formApi.setValues({ orderNo: no });
+}
+async function regenerateOrderNo(orderDate: string) {
+  await initOrderNumber({
+    orderType: SALES_ORDER_TYPE.PURCHASE_STORAGE_ORDER,
+    orderDate,
+    setOrderNo: (no) => formApi.setValues({ orderNo: no }),
+    onMissingPrefix: handleMissingPrefix,
+    missingPrefixMessage: '未配置采购入库前缀',
+    generationFailedMessage: '采购入库编号生成失败，请稍后重试',
+  });
 }
 
 const handleUpdateLines = (
@@ -79,6 +107,44 @@ const handleUpdateLines = (
   );
   formApi.setValues({ lines, totalAmount });
 };
+
+async function reloadSourceDeliveryOptions(values: Record<string, any>) {
+  sourceDeliveryOptions.value = [];
+  if (!values.supplierId || Number(values.sourceType) !== 2) {
+    formApi.updateSchema([
+      {
+        fieldName: 'sourceSaleDeliveryId',
+        componentProps: { options: [] },
+      },
+    ]);
+    return;
+  }
+  const list = await getAvailableSalesDeliveriesBySupplier(
+    Number(values.supplierId),
+  );
+  sourceDeliveryOptions.value = (list ?? []).map((item) => ({
+    label: `${item.orderNumber || '-'} | ${item.orderDate || '-'} | ${item.customerName || '-'}`,
+    value: Number(item.id),
+  }));
+  formApi.updateSchema([
+    {
+      fieldName: 'sourceSaleDeliveryId',
+      componentProps: { options: sourceDeliveryOptions.value },
+    },
+  ]);
+  const current = Number(
+    values.sourceSaleDeliveryId || values.saleDeliveryId || 0,
+  );
+  if (
+    current > 0 &&
+    !sourceDeliveryOptions.value.some((item) => item.value === current)
+  ) {
+    formApi.setValues({
+      sourceSaleDeliveryId: undefined,
+      saleDeliveryId: undefined,
+    });
+  }
+}
 
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
@@ -98,6 +164,20 @@ const [Modal, modalApi] = useVbenModal({
     modalApi.lock();
     const data =
       (await formApi.getValues()) as SalesPurchaseInboundApi.PurchaseInbound;
+    data.sourceType = Number(data.sourceType || 1);
+    if (data.sourceType === 2) {
+      data.sourceSaleDeliveryId =
+        data.sourceSaleDeliveryId ?? data.saleDeliveryId;
+      data.saleDeliveryId = data.sourceSaleDeliveryId;
+      if (!data.sourceSaleDeliveryId) {
+        message.warning('请选择来源销货单');
+        modalApi.unlock();
+        return;
+      }
+    } else {
+      data.sourceSaleDeliveryId = undefined;
+      data.saleDeliveryId = undefined;
+    }
     data.lines = formData.value?.lines ?? [];
     try {
       await (formType.value === 'create'
@@ -119,15 +199,22 @@ const [Modal, modalApi] = useVbenModal({
     formType.value = data.type;
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
-      const today = new Date().toISOString().slice(0, 10);
-      await formApi.setValues({ orderDate: today });
+      const today = getCurrentOrderDate();
+      await formApi.setValues({ orderDate: today, sourceType: 1 });
       await regenerateOrderNo(today);
+      await reloadSourceDeliveryOptions({
+        sourceType: 1,
+      });
       return;
     }
     modalApi.lock();
     try {
       formData.value = await getPurchaseInbound(data.id);
+      if (formData.value && !formData.value.sourceType) {
+        formData.value.sourceType = 1;
+      }
       await formApi.setValues(formData.value);
+      await reloadSourceDeliveryOptions(formData.value as Record<string, any>);
     } finally {
       modalApi.unlock();
     }
@@ -138,7 +225,7 @@ const [Modal, modalApi] = useVbenModal({
 <template>
   <Modal
     :title="getTitle"
-    class="w-3/4"
+    class="w-full"
     :show-confirm-button="formType !== 'detail'"
   >
     <Form class="mx-3">

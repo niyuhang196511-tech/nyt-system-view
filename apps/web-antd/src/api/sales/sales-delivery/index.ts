@@ -200,7 +200,10 @@ export async function getSalesDelivery(id: number) {
 }
 
 export function createSalesDelivery(data: SalesSalesDeliveryApi.SalesDelivery) {
-  return requestClient.post('/sales/delivery/create', toRequest(data));
+  const payload = toRequest(data) as Record<string, any>;
+  delete payload.orderNumber;
+  delete payload.orderNo;
+  return requestClient.post('/sales/delivery/create', payload);
 }
 
 export function updateSalesDelivery(data: SalesSalesDeliveryApi.SalesDelivery) {

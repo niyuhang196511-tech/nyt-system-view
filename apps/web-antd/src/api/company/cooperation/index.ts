@@ -31,6 +31,13 @@ export function getCooperationPage(params: PageParam) {
   );
 }
 
+/** 查询合作企业简单列表 */
+export function getCooperationList() {
+  return requestClient.get<CompanyCooperationApi.Cooperation[]>(
+    '/company/cooperation/simple-list',
+  );
+}
+
 /** 查询合作企业详情 */
 export function getCooperation(id: number) {
   return requestClient.get<CompanyCooperationApi.Cooperation>(

@@ -4,7 +4,7 @@ import type { PropType } from 'vue';
 
 import type { ActionItem, PopConfirm } from './typing';
 
-import { computed, unref, watch } from 'vue';
+import { computed, unref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { IconifyIcon } from '@vben/icons';
@@ -77,8 +77,10 @@ const spaceSize = computed(() => {
 });
 
 /** 获取 PopConfirm 属性 */
-function getPopConfirmProps(popConfirm: PopConfirm) {
-  if (!popConfirm) return {};
+function getPopConfirmProps(popConfirm?: PopConfirm) {
+  if (!popConfirm) {
+    return { disabled: true };
+  }
 
   const attrs: Record<string, any> = {};
 
@@ -117,17 +119,9 @@ function getTooltipProps(tooltip: any | string) {
   return typeof tooltip === 'string' ? { title: tooltip } : { ...tooltip };
 }
 
-/** 处理菜单点击 */
-function handleMenuClick(e: any) {
-  const action = getDropdownList.value[e.key];
-  if (action && action.onClick && isFunction(action.onClick)) {
-    action.onClick();
-  }
-}
-
 /** 生成稳定的 key */
 function getActionKey(action: ActionItem, index: number) {
-  return `${action.label || ''}-${action.type || ''}-${index}`;
+  return `${action.label || ''}-${action.type || ''}-${action.icon || ''}-${index}`;
 }
 
 /** 处理按钮点击 */
@@ -137,32 +131,32 @@ function handleButtonClick(action: ActionItem) {
   }
 }
 
-/** 监听props变化，强制重新计算 */
-watch(
-  () => [props.actions, props.dropDownActions],
-  () => {
-    // 这里不需要额外处理，computed会自动重新计算
-  },
-  { deep: true },
-);
+/** 处理动作点击（带二次确认的按钮不直接触发 onClick） */
+function handleActionClick(action: ActionItem) {
+  if (action.popConfirm) {
+    return;
+  }
+  handleButtonClick(action);
+}
 </script>
 
 <template>
   <div class="table-actions">
     <Space :size="spaceSize">
-      <template
+      <div
         v-for="(action, index) in getActions"
         :key="getActionKey(action, index)"
+        class="inline-flex"
       >
-        <Popconfirm
-          v-if="action.popConfirm"
-          v-bind="getPopConfirmProps(action.popConfirm)"
-        >
-          <template v-if="action.popConfirm.icon" #icon>
+        <Popconfirm v-bind="getPopConfirmProps(action.popConfirm)">
+          <template v-if="action.popConfirm?.icon" #icon>
             <IconifyIcon :icon="action.popConfirm.icon" />
           </template>
           <Tooltip v-bind="getTooltipProps(action.tooltip)">
-            <Button v-bind="getButtonProps(action)">
+            <Button
+              v-bind="getButtonProps(action)"
+              @click.stop="handleActionClick(action)"
+            >
               <template v-if="action.icon" #icon>
                 <IconifyIcon :icon="action.icon" />
               </template>
@@ -170,18 +164,7 @@ watch(
             </Button>
           </Tooltip>
         </Popconfirm>
-        <Tooltip v-else v-bind="getTooltipProps(action.tooltip)">
-          <Button
-            v-bind="getButtonProps(action)"
-            @click="handleButtonClick(action)"
-          >
-            <template v-if="action.icon" #icon>
-              <IconifyIcon :icon="action.icon" />
-            </template>
-            {{ action.label }}
-          </Button>
-        </Tooltip>
-      </template>
+      </div>
     </Space>
 
     <Dropdown v-if="getDropdownList.length > 0" :trigger="['hover']">
@@ -197,9 +180,9 @@ watch(
         <Menu>
           <Menu.Item
             v-for="(action, index) in getDropdownList"
-            :key="index"
+            :key="getActionKey(action, index)"
             :disabled="action.disabled"
-            @click="!action.popConfirm && handleMenuClick({ key: index })"
+            @click.stop="!action.popConfirm && handleButtonClick(action)"
           >
             <template v-if="action.popConfirm">
               <Popconfirm v-bind="getPopConfirmProps(action.popConfirm)">

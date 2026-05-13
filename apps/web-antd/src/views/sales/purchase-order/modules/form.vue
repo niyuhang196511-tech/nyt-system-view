@@ -2,6 +2,7 @@
 import type { SalesPurchaseOrderApi } from '#/api/sales/purchase-order';
 
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
@@ -10,20 +11,27 @@ import { message } from 'ant-design-vue';
 import { useVbenForm } from '#/adapter/form';
 import {
   createPurchaseOrder,
-  generatePurchaseOrderNumber,
   getPurchaseOrder,
   updatePurchaseOrder,
 } from '#/api/sales/purchase-order';
 import { $t } from '#/locales';
 
-import { fetchOrderPrefixes } from '../../composables/useOrderNumber';
+import {
+  getCurrentOrderDate,
+  initOrderNumber,
+  SALES_ORDER_TYPE,
+} from '../../composables/useOrderNumber';
 import { useFormSchema } from '../data';
 import PurchaseOrderItemForm from './item-form.vue';
 
 const emit = defineEmits(['success']);
 const formData = ref<SalesPurchaseOrderApi.PurchaseOrder>();
 const formType = ref('');
+const currentSupplierId = ref<number>();
 const itemFormRef = ref<InstanceType<typeof PurchaseOrderItemForm>>();
+const originalLineIds = ref<number[]>([]);
+
+const router = useRouter();
 
 /* eslint-disable unicorn/no-nested-ternary */
 const getTitle = computed(() =>
@@ -39,7 +47,7 @@ const [Form, formApi] = useVbenForm({
     componentProps: { class: 'w-full' },
     labelWidth: 100,
   },
-  wrapperClass: 'grid-cols-3',
+  wrapperClass: 'grid-cols-1 md:grid-cols-3',
   layout: 'vertical',
   schema: useFormSchema(),
   showDefaultActions: false,
@@ -51,22 +59,38 @@ const [Form, formApi] = useVbenForm({
     ) {
       await regenerateOrderNo(values.orderDate);
     }
+    if (changedFields.includes('supplierId')) {
+      currentSupplierId.value = values.supplierId;
+    }
   },
 });
 
-/** 重新生成订单编号 */
-async function regenerateOrderNo(orderDate: string) {
-  const prefixes = await fetchOrderPrefixes();
-  const found = prefixes.find((p) => p.orderType === 'PURCHASE_ORDER');
-  if (!found) {
-    message.warning('未配置采购订单前缀');
-    return;
+/** 缺少采购订单前缀时关闭弹窗并跳转前缀配置页。 */
+async function handleMissingPrefix() {
+  await modalApi.close();
+  try {
+    await router.push('/company/order-prefix');
+  } catch {
+    message.warning('未配置订单前缀，请先完成前缀配置');
   }
-  const no = await generatePurchaseOrderNumber(found.prefixCode, orderDate);
-  formApi.setValues({ orderNo: no });
+}
+/**
+ * 按订单日期重新生成采购订单编号。
+ */
+async function regenerateOrderNo(orderDate: string) {
+  await initOrderNumber({
+    orderType: SALES_ORDER_TYPE.PURCHASE_ORDER,
+    orderDate,
+    setOrderNo: (no) => formApi.setValues({ orderNumber: no }),
+    onMissingPrefix: handleMissingPrefix,
+    missingPrefixMessage: '未配置采购订单前缀',
+    generationFailedMessage: '采购订单编号生成失败，请稍后重试',
+  });
 }
 
-/** 更新采购明细 */
+/**
+ * 接收子表更新并回写总金额。
+ */
 const handleUpdateLines = (
   lines: SalesPurchaseOrderApi.PurchaseOrderLine[],
 ) => {
@@ -79,7 +103,9 @@ const handleUpdateLines = (
   formApi.setValues({ lines, totalAmount });
 };
 
-/** 创建或更新采购订单 */
+/**
+ * 采购订单弹窗生命周期与提交处理。
+ */
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
     const { valid } = await formApi.validate();
@@ -98,7 +124,16 @@ const [Modal, modalApi] = useVbenModal({
     modalApi.lock();
     const data =
       (await formApi.getValues()) as SalesPurchaseOrderApi.PurchaseOrder;
-    data.lines = formData.value?.lines ?? [];
+    data.lines = (formData.value?.lines ?? []).map((line) => {
+      const normalizedId =
+        typeof line.id === 'number' && originalLineIds.value.includes(line.id)
+          ? line.id
+          : undefined;
+      return {
+        ...line,
+        id: normalizedId,
+      };
+    });
     try {
       await (formType.value === 'create'
         ? createPurchaseOrder(data)
@@ -113,6 +148,7 @@ const [Modal, modalApi] = useVbenModal({
   async onOpenChange(isOpen: boolean) {
     if (!isOpen) {
       formData.value = undefined;
+      originalLineIds.value = [];
       return;
     }
     const data = modalApi.getData<{ id?: number; type: string }>();
@@ -120,14 +156,19 @@ const [Modal, modalApi] = useVbenModal({
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       // 新增时自动生成订单编号
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getCurrentOrderDate();
       await formApi.setValues({ orderDate: today });
+      currentSupplierId.value = undefined;
       await regenerateOrderNo(today);
       return;
     }
     modalApi.lock();
     try {
       formData.value = await getPurchaseOrder(data.id);
+      originalLineIds.value = (formData.value.lines ?? [])
+        .map((line) => line.id)
+        .filter((id): id is number => typeof id === 'number');
+      currentSupplierId.value = formData.value?.supplierId;
       await formApi.setValues(formData.value);
     } finally {
       modalApi.unlock();
@@ -139,7 +180,7 @@ const [Modal, modalApi] = useVbenModal({
 <template>
   <Modal
     :title="getTitle"
-    class="w-3/4"
+    class="w-full"
     :show-confirm-button="formType !== 'detail'"
   >
     <Form class="mx-3">
@@ -147,6 +188,7 @@ const [Modal, modalApi] = useVbenModal({
         <PurchaseOrderItemForm
           ref="itemFormRef"
           :lines="formData?.lines ?? []"
+          :supplier-id="currentSupplierId"
           :disabled="formType === 'detail'"
           @update:lines="handleUpdateLines"
         />

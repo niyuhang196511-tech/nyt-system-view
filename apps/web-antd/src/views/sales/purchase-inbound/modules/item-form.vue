@@ -7,7 +7,17 @@ import { DatePicker, Input, InputNumber, Select } from 'ant-design-vue';
 
 import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { requestClient } from '#/api/request';
+import {
+  deleteInboundLineFileRecord,
+  getInboundLineFileRecordList,
+  saveInboundLineFileRecord,
+} from '#/api/sales/purchase-inbound';
+import { FileUpload } from '#/components/upload';
 
+import {
+  fetchProductsSimpleList,
+  searchModelsByKeyword,
+} from '../../composables/useModelSearch';
 import { useFormItemColumns } from '../data';
 
 interface SiteProduct {
@@ -30,11 +40,13 @@ interface ProductModelUnit {
 
 type LineRow = SalesPurchaseInboundApi.PurchaseInboundLine & {
   modelOptions?: SiteProductModel[];
-  unitOptions?: ProductModelUnit[];
   productId?: number;
-  unit?: string;
   seq?: number;
+  unit?: string;
+  unitOptions?: ProductModelUnit[];
 };
+
+type FileRecordRow = SalesPurchaseInboundApi.PurchaseInboundLineFileRecord;
 
 interface Props {
   lines?: SalesPurchaseInboundApi.PurchaseInboundLine[];
@@ -50,6 +62,15 @@ const emit = defineEmits(['update:lines']);
 
 const tableData = ref<LineRow[]>([]);
 const productOptions = ref<SiteProduct[]>([]);
+const modelSearchLoading = ref(false);
+const globalModelOptions = ref<SiteProductModel[]>([]);
+const activeFileLineId = ref<number>();
+const fileRecords = ref<FileRecordRow[]>([]);
+const fileDraft = ref<FileRecordRow>({
+  inboundId: 0,
+  inboundLineId: 0,
+  batchNumber: '',
+});
 
 const YES_NO_OPTIONS = [
   { label: '是', value: true },
@@ -59,6 +80,11 @@ const YES_NO_OPTIONS = [
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
     columns: useFormItemColumns(),
+    columnConfig: { resizable: true },
+    customConfig: {
+      storage: true,
+      storageKey: 'sales-purchase-inbound-item-columns',
+    },
     data: tableData.value,
     minHeight: 200,
     autoResize: true,
@@ -110,36 +136,6 @@ function syncRowQuantity(row: LineRow) {
   row.baseQuantity = Number(quantity * unitConversion);
 }
 
-async function handleProductChange(
-  productId: number | string | undefined,
-  row: LineRow,
-) {
-  const normalizedId = Number(productId);
-  row.productId = Number.isNaN(normalizedId) ? undefined : normalizedId;
-  const product = productOptions.value.find((p) => p.id === row.productId);
-  row.productName = product?.name ?? '';
-  row.modelId = undefined as any;
-  row.modelName = undefined;
-  row.unitId = undefined;
-  row.unitName = undefined;
-  row.unit = undefined;
-  row.unitConversion = 1;
-  row.unitOptions = [];
-  if (!row.productId) {
-    row.modelOptions = [];
-    emitLines();
-    return;
-  }
-  try {
-    row.modelOptions = await requestClient.get<SiteProductModel[]>(
-      `/product/model/list?productId=${row.productId}`,
-    );
-  } catch {
-    row.modelOptions = [];
-  }
-  emitLines();
-}
-
 async function handleModelChange(
   modelId: number | string | undefined,
   row: LineRow,
@@ -148,6 +144,13 @@ async function handleModelChange(
   row.modelId = Number.isNaN(normalizedId) ? (undefined as any) : normalizedId;
   const model = (row.modelOptions ?? []).find((m) => m.id === row.modelId);
   row.modelName = model?.name ?? '';
+  if (model?.productId) {
+    row.productId = model.productId;
+    const product = productOptions.value.find(
+      (item) => item.id === model.productId,
+    );
+    row.productName = product?.name ?? row.productName;
+  }
   if (!row.modelId) {
     row.unitOptions = [];
     row.unitId = undefined;
@@ -217,6 +220,58 @@ function handleAdd() {
   emitLines();
 }
 
+async function handleModelSearch(keyword: string, row: LineRow) {
+  if (!keyword) {
+    return;
+  }
+  modelSearchLoading.value = true;
+  try {
+    const options = await searchModelsByKeyword(keyword);
+    globalModelOptions.value = options ?? [];
+    row.modelOptions = options ?? [];
+  } finally {
+    modelSearchLoading.value = false;
+  }
+}
+
+async function openFileRecords(row: LineRow) {
+  if (!row.id || !row.batchNo) {
+    return;
+  }
+  activeFileLineId.value = row.id;
+  fileDraft.value = {
+    inboundId: Number((row as any).inboundId ?? 0),
+    inboundLineId: row.id,
+    batchNumber: row.batchNo,
+  };
+  fileRecords.value = await getInboundLineFileRecordList(row.id);
+}
+
+async function saveFileRecord() {
+  if (!fileDraft.value.inboundLineId || !fileDraft.value.batchNumber) {
+    return;
+  }
+  await saveInboundLineFileRecord(fileDraft.value);
+  fileRecords.value = await getInboundLineFileRecordList(
+    fileDraft.value.inboundLineId,
+  );
+  fileDraft.value = {
+    inboundId: fileDraft.value.inboundId,
+    inboundLineId: fileDraft.value.inboundLineId,
+    batchNumber: fileDraft.value.batchNumber,
+  };
+}
+
+async function removeFileRecord(id?: number) {
+  if (!id || !activeFileLineId.value) {
+    return;
+  }
+  await deleteInboundLineFileRecord(id);
+  fileRecords.value = await getInboundLineFileRecordList(
+    activeFileLineId.value,
+  );
+}
+
 function handleDelete(row: LineRow) {
   tableData.value = tableData.value.filter((r) => r.seq !== row.seq);
   emitLines();
@@ -225,9 +280,6 @@ function handleDelete(row: LineRow) {
 function validate() {
   for (let i = 0; i < tableData.value.length; i++) {
     const item = tableData.value[i] as LineRow;
-    if (!item.productName) {
-      throw new Error(`第 ${i + 1} 行：产品名称不能为空`);
-    }
     if (!item.modelId) {
       throw new Error(`第 ${i + 1} 行：产品型号不能为空`);
     }
@@ -250,8 +302,7 @@ defineExpose({ validate });
 
 onMounted(async () => {
   try {
-    productOptions.value =
-      await requestClient.get<SiteProduct[]>('/product/product/simple-list');
+    productOptions.value = await fetchProductsSimpleList();
   } catch {
     productOptions.value = [];
   }
@@ -264,17 +315,7 @@ onMounted(async () => {
 <template>
   <Grid class="w-full">
     <template #productName="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.productId"
-        :options="productOptions"
-        :field-names="{ label: 'name', value: 'id' }"
-        class="w-full"
-        placeholder="请选择产品"
-        show-search
-        allow-clear
-        @change="handleProductChange($event, row)"
-      />
+      <Input v-if="!disabled" v-model:value="row.productName" disabled />
       <span v-else>{{ row.productName || '-' }}</span>
     </template>
 
@@ -282,12 +323,15 @@ onMounted(async () => {
       <Select
         v-if="!disabled"
         v-model:value="row.modelId"
-        :options="row.modelOptions ?? []"
+        :options="row.modelOptions ?? globalModelOptions"
         :field-names="{ label: 'name', value: 'id' }"
         class="w-full"
-        placeholder="请先选择产品"
+        placeholder="输入产品名称或型号搜索"
         show-search
         allow-clear
+        :filter-option="false"
+        :loading="modelSearchLoading"
+        @search="handleModelSearch($event, row)"
         @change="handleModelChange($event, row)"
       />
       <span v-else>{{ row.modelName || '-' }}</span>
@@ -376,12 +420,7 @@ onMounted(async () => {
     </template>
 
     <template #registrationNo="{ row }">
-      <Input
-        v-if="!disabled"
-        v-model:value="row.registrationNo"
-        placeholder="请输入注册证号"
-        @change="emitLines"
-      />
+      <Input v-if="!disabled" v-model:value="row.registrationNo" disabled />
       <span v-else>{{ row.registrationNo || '-' }}</span>
     </template>
 
@@ -392,34 +431,46 @@ onMounted(async () => {
         format="YYYY-MM-DD"
         value-format="YYYY-MM-DD"
         style="width: 100%"
-        @change="emitLines"
+        disabled
       />
       <span v-else>{{ row.registrationExpiryDate || '-' }}</span>
     </template>
 
     <template #qtyMatch="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.qtyMatch"
-        :options="YES_NO_OPTIONS"
-        class="w-full"
-        placeholder="请选择"
-        @change="emitLines"
-      />
+      <div v-if="!disabled" class="flex gap-2">
+        <Select
+          v-model:value="row.qtyMatch"
+          :options="YES_NO_OPTIONS"
+          class="w-28"
+          placeholder="请选择"
+          @change="emitLines"
+        />
+        <Input
+          v-model:value="(row as any).quantityMatchDesc"
+          placeholder="描述(可选)"
+          @change="emitLines"
+        />
+      </div>
       <span v-else>{{
         row.qtyMatch === true ? '是' : row.qtyMatch === false ? '否' : '-'
       }}</span>
     </template>
 
     <template #packagingMatch="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.packagingMatch"
-        :options="YES_NO_OPTIONS"
-        class="w-full"
-        placeholder="请选择"
-        @change="emitLines"
-      />
+      <div v-if="!disabled" class="flex gap-2">
+        <Select
+          v-model:value="row.packagingMatch"
+          :options="YES_NO_OPTIONS"
+          class="w-28"
+          placeholder="请选择"
+          @change="emitLines"
+        />
+        <Input
+          v-model:value="(row as any).packageMatchDesc"
+          placeholder="描述(可选)"
+          @change="emitLines"
+        />
+      </div>
       <span v-else>{{
         row.packagingMatch === true
           ? '是'
@@ -430,28 +481,40 @@ onMounted(async () => {
     </template>
 
     <template #expiryMatch="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.expiryMatch"
-        :options="YES_NO_OPTIONS"
-        class="w-full"
-        placeholder="请选择"
-        @change="emitLines"
-      />
+      <div v-if="!disabled" class="flex gap-2">
+        <Select
+          v-model:value="row.expiryMatch"
+          :options="YES_NO_OPTIONS"
+          class="w-28"
+          placeholder="请选择"
+          @change="emitLines"
+        />
+        <Input
+          v-model:value="(row as any).validityMatchDesc"
+          placeholder="描述(可选)"
+          @change="emitLines"
+        />
+      </div>
       <span v-else>{{
         row.expiryMatch === true ? '是' : row.expiryMatch === false ? '否' : '-'
       }}</span>
     </template>
 
     <template #transportMatch="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.transportMatch"
-        :options="YES_NO_OPTIONS"
-        class="w-full"
-        placeholder="请选择"
-        @change="emitLines"
-      />
+      <div v-if="!disabled" class="flex gap-2">
+        <Select
+          v-model:value="row.transportMatch"
+          :options="YES_NO_OPTIONS"
+          class="w-28"
+          placeholder="请选择"
+          @change="emitLines"
+        />
+        <Input
+          v-model:value="(row as any).transportMatchDesc"
+          placeholder="描述(可选)"
+          @change="emitLines"
+        />
+      </div>
       <span v-else>{{
         row.transportMatch === true
           ? '是'
@@ -462,40 +525,44 @@ onMounted(async () => {
     </template>
 
     <template #factoryInspectionReport="{ row }">
-      <Input
+      <FileUpload
         v-if="!disabled"
         v-model:value="row.factoryInspectionReport"
-        placeholder="请输入URL"
+        :max-number="1"
+        class="w-full"
         @change="emitLines"
       />
       <span v-else>{{ row.factoryInspectionReport || '-' }}</span>
     </template>
 
     <template #customsDeclaration="{ row }">
-      <Input
+      <FileUpload
         v-if="!disabled"
         v-model:value="row.customsDeclaration"
-        placeholder="请输入URL"
+        :max-number="1"
+        class="w-full"
         @change="emitLines"
       />
       <span v-else>{{ row.customsDeclaration || '-' }}</span>
     </template>
 
     <template #commodityInspectionReport="{ row }">
-      <Input
+      <FileUpload
         v-if="!disabled"
         v-model:value="row.commodityInspectionReport"
-        placeholder="请输入URL"
+        :max-number="1"
+        class="w-full"
         @change="emitLines"
       />
       <span v-else>{{ row.commodityInspectionReport || '-' }}</span>
     </template>
 
     <template #disinfectionCertificate="{ row }">
-      <Input
+      <FileUpload
         v-if="!disabled"
         v-model:value="row.disinfectionCertificate"
-        placeholder="请输入URL"
+        :max-number="1"
+        class="w-full"
         @change="emitLines"
       />
       <span v-else>{{ row.disinfectionCertificate || '-' }}</span>
@@ -505,6 +572,11 @@ onMounted(async () => {
       <TableAction
         v-if="!disabled"
         :actions="[
+          {
+            label: '文件记录',
+            type: 'link',
+            onClick: openFileRecords.bind(null, row),
+          },
           {
             label: '删除',
             type: 'link',
@@ -536,7 +608,54 @@ onMounted(async () => {
         class="mt-2 flex justify-center"
         :actions="[{ label: '添加明细', type: 'default', onClick: handleAdd }]"
       />
+      <div v-if="activeFileLineId" class="mt-3 rounded border p-3">
+        <div class="mb-2 font-medium">批号文件记录（可多条）</div>
+        <div class="grid grid-cols-2 gap-2">
+          <FileUpload
+            v-model:value="fileDraft.inspectionReportUrl"
+            :max-number="1"
+          />
+          <FileUpload
+            v-model:value="fileDraft.customsDeclarationUrl"
+            :max-number="1"
+          />
+          <FileUpload
+            v-model:value="fileDraft.commodityInspectionUrl"
+            :max-number="1"
+          />
+          <FileUpload
+            v-model:value="fileDraft.disinfectionCertUrl"
+            :max-number="1"
+          />
+          <Input v-model:value="fileDraft.remark" placeholder="备注" />
+        </div>
+        <div class="mt-2">
+          <TableAction
+            :actions="[
+              { label: '新增记录', type: 'primary', onClick: saveFileRecord },
+            ]"
+          />
+        </div>
+        <div class="mt-2">
+          <div
+            v-for="item in fileRecords"
+            :key="item.id"
+            class="mb-1 flex items-center justify-between rounded border px-2 py-1 text-xs"
+          >
+            <span>{{ item.createTime || '' }} - {{ item.batchNumber }}</span>
+            <TableAction
+              :actions="[
+                {
+                  label: '删除',
+                  type: 'link',
+                  danger: true,
+                  onClick: removeFileRecord.bind(null, item.id),
+                },
+              ]"
+            />
+          </div>
+        </div>
+      </div>
     </template>
   </Grid>
 </template>
-

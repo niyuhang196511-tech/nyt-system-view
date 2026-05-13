@@ -32,6 +32,10 @@ export namespace ProductModelApi {
     name?: string;
     productId?: number;
   }
+
+  export interface ProductModelSearchPageParam extends PageParam {
+    keyword?: string;
+  }
 }
 
 export function getProductModelPage(
@@ -49,6 +53,30 @@ export function getProductModelList(productId?: number) {
     {
       params: productId ? { productId } : {},
     },
+  );
+}
+
+/**
+ * 按关键词搜索型号列表（支持产品名称/型号名称/型号编码）
+ */
+export function searchProductModelList(keyword?: string) {
+  return requestClient.get<ProductModelApi.ProductModel[]>(
+    '/product/model/list',
+    {
+      params: { keyword },
+    },
+  );
+}
+
+/**
+ * 按关键词分页搜索型号（支持产品名称/型号名称/型号编码）
+ */
+export function getProductModelSearchPage(
+  params: ProductModelApi.ProductModelSearchPageParam,
+) {
+  return requestClient.get<PageResult<ProductModelApi.ProductModel>>(
+    '/product/model/search-page',
+    { params },
   );
 }
 

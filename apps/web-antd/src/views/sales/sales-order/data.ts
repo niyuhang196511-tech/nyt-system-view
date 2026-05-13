@@ -1,29 +1,13 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { CompanyCooperationApi } from '#/api/company/cooperation';
 
-import { requestClient } from '#/api/request';
-
-export function getCooperationList() {
-  return requestClient.get<CompanyCooperationApi.Cooperation[]>(
-    '/company/cooperation/simple-list',
-  );
-}
-
-export const PAYMENT_METHOD_OPTIONS = [
-  { label: '先货后款', value: 0 },
-  { label: '先款后货', value: 1 },
-];
-
-export const INVOICE_TYPE_OPTIONS = [
-  { label: '专票', value: 0 },
-  { label: '普票', value: 1 },
-];
-
-export const STATUS_OPTIONS = [
-  { label: '待审核', value: 0 },
-  { label: '审核通过', value: 1 },
-];
+import { getCooperationList } from '#/api/company/cooperation';
+import {
+  INVOICE_TYPE_OPTIONS,
+  PAYMENT_METHOD_OPTIONS,
+  STATUS_OPTIONS,
+} from '#/views/sales/common/constants';
+import { centerColumns } from '#/views/sales/common/table';
 
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -62,7 +46,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
 }
 
 export function useGridColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'checkbox', width: 50, fixed: 'left' },
     { field: 'orderNo', title: '订单编号', width: 180, fixed: 'left' },
     { field: 'customerName', title: '客户', minWidth: 150 },
@@ -105,10 +89,10 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }
 
-export function useFormSchema(): VbenFormSchema[] {
+export function useFormSchema(formType = 'create'): VbenFormSchema[] {
   return [
     {
       fieldName: 'id',
@@ -134,6 +118,14 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
+      fieldName: 'sourcePurchaseOrderId',
+      component: 'Input',
+      dependencies: {
+        triggerFields: [''],
+        show: () => false,
+      },
+    },
+    {
       fieldName: 'customerId',
       label: '客户',
       component: 'ApiSelect',
@@ -148,6 +140,12 @@ export function useFormSchema(): VbenFormSchema[] {
         },
       },
       rules: 'required',
+      dependencies: {
+        triggerFields: ['sourcePurchaseOrderId'],
+        disabled: (formModel) => {
+          return formType === 'detail' || !!formModel.sourcePurchaseOrderId;
+        },
+      },
     },
     {
       fieldName: 'paymentMethod',
@@ -179,13 +177,14 @@ export function useFormSchema(): VbenFormSchema[] {
         placeholder: '请输入备注',
         autoSize: { minRows: 2, maxRows: 4 },
       },
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
-      fieldName: 'lines',
+      fieldName: 'linesSlot',
       label: '销售明细',
       component: 'Input',
-      formItemClass: 'col-span-3',
+      componentProps: { class: 'hidden' },
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'totalAmount',
@@ -201,30 +200,36 @@ export function useFormSchema(): VbenFormSchema[] {
 }
 
 export function useFormItemColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'seq', title: '序号', width: 50, fixed: 'left' },
     {
       field: 'productName',
       title: '产品名称',
-      minWidth: 150,
+      width: 180,
       slots: { default: 'productName' },
     },
     {
       field: 'modelId',
       title: '产品型号',
-      minWidth: 150,
+      width: 260,
       slots: { default: 'modelId' },
+    },
+    {
+      field: 'modelCode',
+      title: '型号唯一码',
+      width: 160,
+      slots: { default: 'modelCode' },
     },
     {
       field: 'quantity',
       title: '数量',
-      width: 100,
+      width: 120,
       slots: { default: 'quantity' },
     },
     {
       field: 'unit',
       title: '单位',
-      width: 80,
+      width: 110,
       slots: { default: 'unit' },
     },
     {
@@ -242,14 +247,20 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
     {
       field: 'currentStock',
       title: '现存量',
-      width: 100,
+      width: 130,
       formatter: ({ cellValue }) => cellValue ?? '-',
     },
     {
+      field: 'sourceFlag',
+      title: '来源',
+      width: 110,
+      slots: { default: 'sourceFlag' },
+    },
+    {
       title: '操作',
-      width: 70,
+      width: 100,
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }

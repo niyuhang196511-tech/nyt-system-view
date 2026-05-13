@@ -1,39 +1,19 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { CompanyCooperationApi } from '#/api/company/cooperation';
 
-import { requestClient } from '#/api/request';
-
-/** 获取合作公司列表 (供供应商/客户下拉) */
-export function getCooperationList() {
-  return requestClient.get<CompanyCooperationApi.Cooperation[]>(
-    '/company/cooperation/simple-list',
-  );
-}
-
-/** 付款方式选项 */
-export const PAYMENT_METHOD_OPTIONS = [
-  { label: '先货后款', value: 0 },
-  { label: '先款后货', value: 1 },
-];
-
-/** 开票类型选项 */
-export const INVOICE_TYPE_OPTIONS = [
-  { label: '专票', value: 0 },
-  { label: '普票', value: 1 },
-];
-
-/** 状态选项 */
-export const STATUS_OPTIONS = [
-  { label: '待审核', value: 0 },
-  { label: '审核通过', value: 1 },
-];
+import { getCooperationList } from '#/api/company/cooperation';
+import {
+  INVOICE_TYPE_OPTIONS,
+  PAYMENT_METHOD_OPTIONS,
+  STATUS_OPTIONS,
+} from '#/views/sales/common/constants';
+import { centerColumns } from '#/views/sales/common/table';
 
 /** 列表搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
     {
-      fieldName: 'orderNo',
+      fieldName: 'orderNumber',
       label: '订单编号',
       component: 'Input',
       componentProps: { placeholder: '请输入订单编号', allowClear: true },
@@ -68,50 +48,50 @@ export function useGridFormSchema(): VbenFormSchema[] {
 
 /** 列表表格列 */
 export function useGridColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'checkbox', width: 50, fixed: 'left' },
-    { field: 'orderNo', title: '订单编号', width: 180, fixed: 'left' },
+    { field: 'orderNumber', title: '订单编号', minWidth: 180, fixed: 'left' },
     { field: 'supplierName', title: '采购商', minWidth: 150 },
     {
       field: 'orderDate',
       title: '订单日期',
-      width: 120,
+      minWidth: 120,
       formatter: 'formatDate',
     },
     {
       field: 'paymentMethod',
       title: '付款方式',
-      width: 110,
+      minWidth: 120,
       formatter: ({ cellValue }) =>
         PAYMENT_METHOD_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
     },
     {
       field: 'invoiceType',
       title: '开票类型',
-      width: 100,
+      minWidth: 110,
       formatter: ({ cellValue }) =>
         INVOICE_TYPE_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
     },
     {
       field: 'totalAmount',
       title: '订单总价',
-      width: 120,
+      minWidth: 130,
       formatter: 'formatAmount2',
     },
     {
       field: 'status',
       title: '状态',
-      width: 100,
+      minWidth: 100,
       formatter: ({ cellValue }) =>
         STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
     },
     {
       title: '操作',
-      width: 220,
+      minWidth: 220,
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }
 
 /** 弹窗表单字段 */
@@ -123,7 +103,7 @@ export function useFormSchema(): VbenFormSchema[] {
       dependencies: { triggerFields: [''], show: () => false },
     },
     {
-      fieldName: 'orderNo',
+      fieldName: 'orderNumber',
       label: '订单编号',
       component: 'Input',
       componentProps: { placeholder: '系统自动生成', disabled: true },
@@ -139,6 +119,12 @@ export function useFormSchema(): VbenFormSchema[] {
         class: 'w-full',
       },
       rules: 'required',
+      dependencies: {
+        triggerFields: ['id'],
+        disabled: (formModel) => {
+          return !!formModel.id;
+        }, // 只有编辑时才显示订单编号
+      },
     },
     {
       fieldName: 'supplierId',
@@ -155,6 +141,12 @@ export function useFormSchema(): VbenFormSchema[] {
         },
       },
       rules: 'required',
+      dependencies: {
+        triggerFields: ['id'],
+        disabled: (formModel) => {
+          return !!formModel.id;
+        }, // 只有编辑时才显示订单编号
+      },
     },
     {
       fieldName: 'paymentMethod',
@@ -186,13 +178,13 @@ export function useFormSchema(): VbenFormSchema[] {
         placeholder: '请输入备注',
         autoSize: { minRows: 2, maxRows: 4 },
       },
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'lines',
       label: '采购明细',
       component: 'Input',
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'totalAmount',
@@ -210,49 +202,77 @@ export function useFormSchema(): VbenFormSchema[] {
 
 /** 明细表格列 */
 export function useFormItemColumns(): VxeTableGridOptions['columns'] {
-  return [
-    { type: 'seq', title: '序号', width: 50, fixed: 'left' },
+  return centerColumns([
+    { type: 'seq', title: '序号', width: 60, fixed: 'left' },
     {
       field: 'productName',
       title: '产品名称',
-      minWidth: 150,
+      minWidth: 180,
       slots: { default: 'productName' },
     },
     {
       field: 'modelId',
       title: '产品型号',
-      minWidth: 150,
+      minWidth: 320,
       slots: { default: 'modelId' },
+    },
+    {
+      field: 'modelCode',
+      title: '型号唯一码',
+      minWidth: 180,
+      slots: { default: 'modelCode' },
     },
     {
       field: 'quantity',
       title: '数量',
-      width: 100,
+      minWidth: 130,
       slots: { default: 'quantity' },
     },
     {
       field: 'unit',
       title: '单位',
-      width: 90,
+      minWidth: 130,
       slots: { default: 'unit' },
     },
     {
       field: 'unitPrice',
       title: '单价',
-      width: 120,
+      minWidth: 140,
       slots: { default: 'unitPrice' },
     },
     {
       field: 'totalPrice',
       title: '总价',
-      width: 120,
+      minWidth: 140,
       formatter: 'formatAmount2',
     },
     {
+      field: 'processedQuantity',
+      title: '已处理数量',
+      minWidth: 130,
+      formatter: ({ cellValue }) => cellValue ?? 0,
+    },
+    {
+      field: 'remainingQuantity',
+      title: '剩余数量',
+      minWidth: 120,
+      formatter: ({ cellValue }) => cellValue ?? 0,
+    },
+    {
+      field: 'processedStatus',
+      title: '处理状态',
+      minWidth: 120,
+      formatter: ({ cellValue }) => {
+        if (cellValue === 2) return '全部处理';
+        if (cellValue === 1) return '部分处理';
+        return '未处理';
+      },
+    },
+    {
       title: '操作',
-      width: 70,
+      minWidth: 120,
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }

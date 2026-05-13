@@ -1,19 +1,14 @@
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { CompanyCooperationApi } from '#/api/company/cooperation';
 
-import { requestClient } from '#/api/request';
+import { getCooperationList } from '#/api/company/cooperation';
+import { centerColumns } from '#/views/sales/common/table';
 
-export function getCooperationList() {
-  return requestClient.get<CompanyCooperationApi.Cooperation[]>(
-    '/company/cooperation/simple-list',
-  );
-}
+import {
+  STATUS_OPTIONS,
+} from '#/views/sales/common/constants';
 
-export const STATUS_OPTIONS = [
-  { label: '待审核', value: 0 },
-  { label: '审核通过', value: 1 },
-];
+
 
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -52,7 +47,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
 }
 
 export function useGridColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'checkbox', width: 50, fixed: 'left' },
     { field: 'orderNo', title: '单据编号', width: 180, fixed: 'left' },
     { field: 'supplierName', title: '供应商', minWidth: 150 },
@@ -81,7 +76,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }
 
 export function useFormSchema(): VbenFormSchema[] {
@@ -110,6 +105,24 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
+      fieldName: 'sourceInboundId',
+      label: '可退入库单',
+      component: 'Select',
+      componentProps: {
+        options: [],
+        placeholder: '请先选择供应商',
+        class: 'w-full',
+        showSearch: true,
+        allowClear: true,
+      },
+      dependencies: {
+        triggerFields: ['supplierId'],
+        show(values) {
+          return !!values.supplierId;
+        },
+      },
+    },
+    {
       fieldName: 'supplierId',
       label: '供应商',
       component: 'ApiSelect',
@@ -133,13 +146,13 @@ export function useFormSchema(): VbenFormSchema[] {
         placeholder: '请输入备注',
         autoSize: { minRows: 2, maxRows: 4 },
       },
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'lines',
       label: '退货明细',
       component: 'Input',
-      formItemClass: 'col-span-3',
+      formItemClass: 'md:col-span-3',
     },
     {
       fieldName: 'totalAmount',
@@ -155,36 +168,36 @@ export function useFormSchema(): VbenFormSchema[] {
 }
 
 export function useFormItemColumns(): VxeTableGridOptions['columns'] {
-  return [
+  return centerColumns([
     { type: 'seq', title: '序号', width: 50, fixed: 'left' },
     {
       field: 'productName',
       title: '产品名称',
-      minWidth: 150,
+      width: 180,
       slots: { default: 'productName' },
     },
     {
       field: 'modelId',
       title: '产品型号',
-      minWidth: 150,
+      width: 220,
       slots: { default: 'modelId' },
     },
     {
       field: 'batchNo',
       title: '批次号',
-      width: 120,
+      width: 150,
       slots: { default: 'batchNo' },
     },
     {
       field: 'quantity',
       title: '数量',
-      width: 100,
+      width: 120,
       slots: { default: 'quantity' },
     },
     {
       field: 'unit',
       title: '单位',
-      width: 90,
+      width: 110,
       slots: { default: 'unit' },
     },
     {
@@ -202,14 +215,14 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
     {
       field: 'remark',
       title: '备注',
-      width: 150,
+      width: 220,
       slots: { default: 'remark' },
     },
     {
       title: '操作',
-      width: 70,
+      width: 100,
       fixed: 'right',
       slots: { default: 'actions' },
     },
-  ];
+  ]);
 }

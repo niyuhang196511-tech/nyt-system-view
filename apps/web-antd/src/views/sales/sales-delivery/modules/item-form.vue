@@ -8,6 +8,10 @@ import { DatePicker, Input, InputNumber, Select } from 'ant-design-vue';
 import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { requestClient } from '#/api/request';
 
+import {
+  fetchProductsSimpleList,
+  searchModelsByKeyword,
+} from '../../composables/useModelSearch';
 import { useFormItemColumns } from '../data';
 
 interface SiteProduct {
@@ -56,9 +60,9 @@ const YES_NO_OPTIONS = [
 type LineRow = SalesSalesDeliveryApi.SalesDeliveryLine & {
   batchOptions?: InventoryBatch[];
   modelOptions?: SiteProductModel[];
-  unitOptions?: ProductModelUnit[];
   productId?: number;
   seq?: number;
+  unitOptions?: ProductModelUnit[];
 };
 
 interface Props {
@@ -68,10 +72,17 @@ interface Props {
 
 const tableData = ref<LineRow[]>([]);
 const productOptions = ref<SiteProduct[]>([]);
+const modelSearchLoading = ref(false);
+const globalModelOptions = ref<SiteProductModel[]>([]);
 
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
     columns: useFormItemColumns(),
+    columnConfig: { resizable: true },
+    customConfig: {
+      storage: true,
+      storageKey: 'sales-sales-delivery-item-columns',
+    },
     data: tableData.value,
     minHeight: 200,
     autoResize: true,
@@ -98,7 +109,9 @@ watch(
         batchNo: line.batchNo ?? line.batchNumber ?? '',
         batchNumber: line.batchNumber ?? line.batchNo ?? '',
         outQty,
-        quantity: Number(line.baseQuantity ?? line.quantity ?? outQty * unitConversion),
+        quantity: Number(
+          line.baseQuantity ?? line.quantity ?? outQty * unitConversion,
+        ),
         unitName: line.unitName ?? line.unit,
         unit: line.unit ?? line.unitName,
         unitConversion,
@@ -115,39 +128,6 @@ watch(
   { immediate: true },
 );
 
-async function handleProductChange(
-  productId: number | string | undefined,
-  row: LineRow,
-) {
-  const normalizedId = Number(productId);
-  row.productId = Number.isNaN(normalizedId) ? undefined : normalizedId;
-  const product = productOptions.value.find((p) => p.id === row.productId);
-  row.productName = product?.name ?? '';
-  row.modelId = undefined as any;
-  row.modelName = undefined;
-  row.batchNo = '';
-  row.batchNumber = '';
-  row.batchOptions = [];
-  row.unitId = undefined;
-  row.unitName = undefined;
-  row.unit = undefined;
-  row.unitConversion = 1;
-  row.unitOptions = [];
-  if (!row.productId) {
-    row.modelOptions = [];
-    emit('update:lines', [...tableData.value]);
-    return;
-  }
-  try {
-    row.modelOptions = await requestClient.get<SiteProductModel[]>(
-      `/product/model/list?productId=${row.productId}`,
-    );
-  } catch {
-    row.modelOptions = [];
-  }
-  emit('update:lines', [...tableData.value]);
-}
-
 async function handleModelChange(
   modelId: number | string | undefined,
   row: LineRow,
@@ -156,6 +136,13 @@ async function handleModelChange(
   row.modelId = Number.isNaN(normalizedId) ? (undefined as any) : normalizedId;
   const model = (row.modelOptions ?? []).find((m) => m.id === row.modelId);
   row.modelName = model?.name ?? '';
+  if (model?.productId) {
+    row.productId = model.productId;
+    const product = productOptions.value.find(
+      (item) => item.id === model.productId,
+    );
+    row.productName = product?.name ?? row.productName;
+  }
   row.batchNo = '';
   row.batchNumber = '';
   if (!row.modelId) {
@@ -215,7 +202,9 @@ function handleBatchChange(batchNo: string | undefined, row: LineRow) {
   const normalizedBatchNo = batchNo ?? '';
   row.batchNo = normalizedBatchNo;
   row.batchNumber = normalizedBatchNo;
-  const batch = (row.batchOptions ?? []).find((b) => b.batchNo === normalizedBatchNo);
+  const batch = (row.batchOptions ?? []).find(
+    (b) => b.batchNo === normalizedBatchNo,
+  );
   if (!batch) {
     row.productionDate = undefined;
     row.expiryDate = undefined;
@@ -237,9 +226,23 @@ function handleBatchChange(batchNo: string | undefined, row: LineRow) {
   emit('update:lines', [...tableData.value]);
 }
 
+async function handleModelSearch(keyword: string, row: LineRow) {
+  if (!keyword) return;
+  modelSearchLoading.value = true;
+  try {
+    const options = await searchModelsByKeyword(keyword);
+    globalModelOptions.value = options ?? [];
+    row.modelOptions = options ?? [];
+  } finally {
+    modelSearchLoading.value = false;
+  }
+}
+
 function syncRowQuantity(row: LineRow) {
   row.unitQuantity = Number(row.outQty || 0);
-  row.baseQuantity = Number((row.outQty || 0) * Number(row.unitConversion || 1));
+  row.baseQuantity = Number(
+    (row.outQty || 0) * Number(row.unitConversion || 1),
+  );
   row.quantity = row.baseQuantity;
 }
 
@@ -301,12 +304,19 @@ function notifyChange() {
   emit('update:lines', [...tableData.value]);
 }
 
+function yesNoLabel(value?: boolean) {
+  if (value === true) {
+    return '是';
+  }
+  if (value === false) {
+    return '否';
+  }
+  return '-';
+}
+
 function validate() {
   for (let i = 0; i < tableData.value.length; i++) {
     const item = tableData.value[i] as LineRow;
-    if (!item.productName) {
-      throw new Error(`第 ${i + 1} 行：产品名称不能为空`);
-    }
     if (!item.modelId) {
       throw new Error(`第 ${i + 1} 行：产品型号不能为空`);
     }
@@ -333,8 +343,7 @@ defineExpose({ validate });
 
 onMounted(async () => {
   try {
-    productOptions.value =
-      await requestClient.get<SiteProduct[]>('/product/product/simple-list');
+    productOptions.value = await fetchProductsSimpleList();
   } catch {
     productOptions.value = [];
   }
@@ -347,30 +356,22 @@ onMounted(async () => {
 <template>
   <Grid class="w-full">
     <template #productName="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.productId"
-        :options="productOptions"
-        :field-names="{ label: 'name', value: 'id' }"
-        class="w-full"
-        placeholder="请选择产品"
-        show-search
-        allow-clear
-        @change="handleProductChange($event, row)"
-      />
-      <span v-else>{{ row.productName || '-' }}</span>
+      <span>{{ row.productName || '-' }}</span>
     </template>
 
     <template #modelId="{ row }">
       <Select
         v-if="!disabled"
         v-model:value="row.modelId"
-        :options="row.modelOptions ?? []"
+        :options="row.modelOptions ?? globalModelOptions"
         :field-names="{ label: 'name', value: 'id' }"
         class="w-full"
-        placeholder="请先选择产品"
+        placeholder="输入产品名称或型号搜索"
         show-search
         allow-clear
+        :filter-option="false"
+        :loading="modelSearchLoading"
+        @search="handleModelSearch($event, row)"
         @change="handleModelChange($event, row)"
       />
       <span v-else>{{ row.modelName || '-' }}</span>
@@ -477,8 +478,7 @@ onMounted(async () => {
         v-if="!disabled"
         v-model:value="row.registrationNo"
         class="w-full"
-        placeholder="注册证号"
-        @change="notifyChange"
+        disabled
       />
       <span v-else>{{ row.registrationNo || '-' }}</span>
     </template>
@@ -490,77 +490,85 @@ onMounted(async () => {
         format="YYYY-MM-DD"
         value-format="YYYY-MM-DD"
         class="w-full"
-        @change="notifyChange"
+        disabled
       />
       <span v-else>{{ row.registrationExpiryDate || '-' }}</span>
     </template>
 
     <template #qtyMatch="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.qtyMatch"
-        :options="YES_NO_OPTIONS"
-        class="w-full"
-        placeholder="请选择"
-        allow-clear
-        @change="notifyChange"
-      />
-      <span v-else>{{
-        row.qtyMatch === true ? '是' : row.qtyMatch === false ? '否' : '-'
-      }}</span>
+      <div v-if="!disabled" class="flex gap-2">
+        <Select
+          v-model:value="row.qtyMatch"
+          :options="YES_NO_OPTIONS"
+          class="w-28"
+          placeholder="请选择"
+          allow-clear
+          @change="notifyChange"
+        />
+        <Input
+          v-model:value="(row as any).quantityMatchDesc"
+          placeholder="描述(可选)"
+          @change="notifyChange"
+        />
+      </div>
+      <span v-else>{{ yesNoLabel(row.qtyMatch) }}</span>
     </template>
 
     <template #packagingMatch="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.packagingMatch"
-        :options="YES_NO_OPTIONS"
-        class="w-full"
-        placeholder="请选择"
-        allow-clear
-        @change="notifyChange"
-      />
-      <span v-else>{{
-        row.packagingMatch === true
-          ? '是'
-          : row.packagingMatch === false
-            ? '否'
-            : '-'
-      }}</span>
+      <div v-if="!disabled" class="flex gap-2">
+        <Select
+          v-model:value="row.packagingMatch"
+          :options="YES_NO_OPTIONS"
+          class="w-28"
+          placeholder="请选择"
+          allow-clear
+          @change="notifyChange"
+        />
+        <Input
+          v-model:value="(row as any).packageMatchDesc"
+          placeholder="描述(可选)"
+          @change="notifyChange"
+        />
+      </div>
+      <span v-else>{{ yesNoLabel(row.packagingMatch) }}</span>
     </template>
 
     <template #expiryMatch="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.expiryMatch"
-        :options="YES_NO_OPTIONS"
-        class="w-full"
-        placeholder="请选择"
-        allow-clear
-        @change="notifyChange"
-      />
-      <span v-else>{{
-        row.expiryMatch === true ? '是' : row.expiryMatch === false ? '否' : '-'
-      }}</span>
+      <div v-if="!disabled" class="flex gap-2">
+        <Select
+          v-model:value="row.expiryMatch"
+          :options="YES_NO_OPTIONS"
+          class="w-28"
+          placeholder="请选择"
+          allow-clear
+          @change="notifyChange"
+        />
+        <Input
+          v-model:value="(row as any).validityMatchDesc"
+          placeholder="描述(可选)"
+          @change="notifyChange"
+        />
+      </div>
+      <span v-else>{{ yesNoLabel(row.expiryMatch) }}</span>
     </template>
 
     <template #transportMatch="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.transportMatch"
-        :options="YES_NO_OPTIONS"
-        class="w-full"
-        placeholder="请选择"
-        allow-clear
-        @change="notifyChange"
-      />
-      <span v-else>{{
-        row.transportMatch === true
-          ? '是'
-          : row.transportMatch === false
-            ? '否'
-            : '-'
-      }}</span>
+      <div v-if="!disabled" class="flex gap-2">
+        <Select
+          v-model:value="row.transportMatch"
+          :options="YES_NO_OPTIONS"
+          class="w-28"
+          placeholder="请选择"
+          allow-clear
+          @change="notifyChange"
+        />
+        <Input
+          v-model:value="(row as any).transportMatchDesc"
+          placeholder="描述(可选)"
+          @change="notifyChange"
+        />
+      </div>
+      <span v-else>{{ yesNoLabel(row.transportMatch) }}</span>
     </template>
 
     <template #actions="{ row }">
@@ -601,4 +609,3 @@ onMounted(async () => {
     </template>
   </Grid>
 </template>
-

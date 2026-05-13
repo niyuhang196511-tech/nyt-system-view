@@ -3,6 +3,22 @@ import type { PageParam, PageResult } from '@vben/request';
 import { requestClient } from '#/api/request';
 
 export namespace SalesPurchaseReturnApi {
+  export interface AvailableInboundLine {
+    inboundId: number;
+    inboundOrderNumber?: string;
+    inboundOrderDate?: string;
+    inboundLineId: number;
+    productId?: number;
+    productName?: string;
+    modelId?: number;
+    modelName?: string;
+    batchNumber?: string;
+    quantity?: number;
+    availableQuantity?: number;
+    unitId?: number;
+    unitPrice?: number;
+  }
+
   export interface PurchaseReturnLine {
     id?: number;
     inboundLineId?: number;
@@ -133,7 +149,10 @@ export async function getPurchaseReturn(id: number) {
 }
 
 export function createPurchaseReturn(data: SalesPurchaseReturnApi.PurchaseReturn) {
-  return requestClient.post('/sales/purchase-return/create', toRequest(data));
+  const payload = toRequest(data) as Record<string, any>;
+  delete payload.orderNumber;
+  delete payload.orderNo;
+  return requestClient.post('/sales/purchase-return/create', payload);
 }
 
 export function updatePurchaseReturn(data: SalesPurchaseReturnApi.PurchaseReturn) {
@@ -162,4 +181,14 @@ export function generatePurchaseReturnNumber(prefix: string, orderDate: string) 
   return requestClient.get<string>('/sales/purchase-return/generate-order-number', {
     params: { prefix, orderDate },
   });
+}
+
+export function getAvailableInboundLinesBySupplier(
+  supplierId: number,
+  currentReturnId?: number,
+) {
+  return requestClient.get<SalesPurchaseReturnApi.AvailableInboundLine[]>(
+    '/sales/purchase-return/available-inbound-lines',
+    { params: { supplierId, currentReturnId } },
+  );
 }
