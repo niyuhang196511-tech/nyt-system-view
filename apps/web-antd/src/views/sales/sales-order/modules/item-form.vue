@@ -482,6 +482,10 @@ watch(
     tableData.value = (lines as LineRow[]).map((line, index) => {
       const quantity = Number(line.unitQuantity ?? line.quantity ?? 1);
       const unitConversion = Number(line.unitConversion ?? 1);
+      const currentStock =
+        line.currentStock === null || line.currentStock === undefined
+          ? undefined
+          : Number(line.currentStock);
       return {
         ...line,
         seq: line.seq ?? index + 1,
@@ -496,17 +500,14 @@ watch(
         totalPrice: Number(
           line.totalPrice ?? quantity * Number(line.unitPrice ?? 0),
         ),
+        currentStock:
+          currentStock === undefined || Number.isNaN(currentStock)
+            ? undefined
+            : currentStock,
       } as LineRow;
     });
     await nextTick();
     await Promise.all(tableData.value.map((row) => hydrateRowUnitOptions(row)));
-    await Promise.all(
-      tableData.value
-        .filter((row) => row.modelId && row.currentStock === undefined)
-        .map(async (row) => {
-          row.currentStock = await fetchCurrentStock(Number(row.modelId));
-        }),
-    );
     tableData.value.forEach((row) => {
       ensureRowModelState(row);
       if ((row.modelQuickOptions ?? []).length === 0) {
