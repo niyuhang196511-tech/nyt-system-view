@@ -391,45 +391,6 @@ const [Modal, modalApi] = useVbenModal({
     class="w-full"
     :show-confirm-button="formType !== 'detail'"
   >
-    <div
-      v-if="formType === 'detail'"
-      class="mx-3 mb-3 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-white p-3"
-    >
-      <div class="flex flex-wrap items-center gap-2">
-        <Button
-          :disabled="!adjacent.previousId"
-          @click="navigateDetail(adjacent.previousId)"
-        >
-          上一条
-        </Button>
-        <Button
-          :disabled="!adjacent.nextId"
-          @click="navigateDetail(adjacent.nextId)"
-        >
-          下一条
-        </Button>
-        <Tag :color="formData?.paymentStatus === 1 ? 'green' : 'orange'">
-          {{ formData?.paymentStatus === 1 ? '已付款' : '未付款' }}
-        </Tag>
-        <Tag :color="formData?.invoiceStatus === 1 ? 'green' : 'default'">
-          {{ formData?.invoiceStatus === 1 ? '已开票' : '未开票' }}
-        </Tag>
-        <Tag :color="formData?.deliveryNotePreviewed ? 'blue' : 'default'">
-          {{
-            formData?.deliveryNotePreviewed ? '随货单已预览' : '随货单未预览'
-          }}
-        </Tag>
-      </div>
-      <div v-if="formData?.status === 1" class="flex flex-wrap gap-2">
-        <Button @click="togglePaymentStatus">
-          {{ formData?.paymentStatus === 1 ? '标记未付款' : '标记已付款' }}
-        </Button>
-        <Button @click="attachmentModalOpen = true">打印随货文件</Button>
-        <Button type="primary" @click="deliveryNotePreviewOpen = true">
-          随货单预览
-        </Button>
-      </div>
-    </div>
     <div class="mx-3 mb-3 rounded border border-slate-200 bg-slate-50 p-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
@@ -495,5 +456,43 @@ const [Modal, modalApi] = useVbenModal({
       :delivery-id="formData?.id"
       @previewed="handlePreviewed"
     />
+    <template v-if="formType === 'detail'" #footer>
+      <div class="flex w-full flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <Button
+            :disabled="!adjacent.previousId"
+            @click="navigateDetail(adjacent.previousId)"
+          >
+            上一条
+          </Button>
+          <Button
+            :disabled="!adjacent.nextId"
+            @click="navigateDetail(adjacent.nextId)"
+          >
+            下一条
+          </Button>
+          <Tag :color="formData?.paymentStatus === 1 ? 'green' : 'orange'">
+            {{ formData?.paymentStatus === 1 ? '已付款' : '未付款' }}
+          </Tag>
+          <Tag :color="formData?.invoiceStatus === 1 ? 'green' : 'default'">
+            {{ formData?.invoiceStatus === 1 ? '已开票' : '未开票' }}
+          </Tag>
+          <Tag :color="formData?.deliveryNotePreviewed ? 'blue' : 'default'">
+            {{
+              formData?.deliveryNotePreviewed ? '随货单已预览' : '随货单未预览'
+            }}
+          </Tag>
+        </div>
+        <div v-if="formData?.status === 1" class="flex flex-wrap gap-2">
+          <Button @click="togglePaymentStatus">
+            {{ formData?.paymentStatus === 1 ? '标记未付款' : '标记已付款' }}
+          </Button>
+          <Button @click="attachmentModalOpen = true">打印随货文件</Button>
+          <Button type="primary" @click="deliveryNotePreviewOpen = true">
+            随货单预览
+          </Button>
+        </div>
+      </div>
+    </template>
   </Modal>
 </template>
