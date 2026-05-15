@@ -87,7 +87,10 @@ export namespace SalesSalesDeliveryApi {
     fileTypeName: string;
     fileName: string;
     fileUrl: string;
+    fileExtension?: string;
     pdf: boolean;
+    convertible?: boolean;
+    convertMessage?: string;
     sourceName?: string;
   }
 
