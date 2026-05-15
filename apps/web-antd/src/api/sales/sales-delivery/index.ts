@@ -71,6 +71,7 @@ export namespace SalesSalesDeliveryApi {
   export interface SalesDeliveryPageParam extends PageParam {
     orderNumber?: string;
     orderNo?: string;
+    modelName?: string;
     status?: number;
     paymentStatus?: number;
     invoiceStatus?: number;

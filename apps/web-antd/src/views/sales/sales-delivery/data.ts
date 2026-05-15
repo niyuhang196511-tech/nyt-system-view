@@ -24,6 +24,12 @@ export function useGridFormSchema(): VbenFormSchema[] {
       componentProps: { placeholder: '请输入单据编号', allowClear: true },
     },
     {
+      fieldName: 'modelName',
+      label: '型号',
+      component: 'Input',
+      componentProps: { placeholder: '请输入型号', allowClear: true },
+    },
+    {
       fieldName: 'customerId',
       label: '客户',
       component: 'ApiSelect',
