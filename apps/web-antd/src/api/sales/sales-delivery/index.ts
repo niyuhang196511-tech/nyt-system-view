@@ -58,6 +58,10 @@ export namespace SalesSalesDeliveryApi {
     salesmanName?: string;
     remark?: string;
     status: number;
+    paymentStatus?: number;
+    invoiceStatus?: number;
+    deliveryNotePreviewed?: boolean;
+    deliveryNotePreviewTime?: string;
     totalAmount: number;
     salesOrderId?: number;
     sourceSalesOrderIds?: number[];
@@ -68,7 +72,57 @@ export namespace SalesSalesDeliveryApi {
     orderNumber?: string;
     orderNo?: string;
     status?: number;
+    paymentStatus?: number;
+    invoiceStatus?: number;
     customerId?: number;
+  }
+
+  export interface AdjacentDelivery {
+    previousId?: number;
+    nextId?: number;
+  }
+
+  export interface AttachmentFile {
+    fileType: string;
+    fileTypeName: string;
+    fileName: string;
+    fileUrl: string;
+    pdf: boolean;
+    sourceName?: string;
+  }
+
+  export interface DeliveryNoteLine {
+    seq: number;
+    productName?: string;
+    modelName?: string;
+    manufacturerName?: string;
+    unitQuantity?: number;
+    unitName?: string;
+    unitPrice?: number;
+    amount?: number;
+    batchNumber?: string;
+    productionDate?: string;
+    expiryDate?: string;
+    regNumber?: string;
+    storageCondition?: string;
+    qualityStatus?: string;
+  }
+
+  export interface DeliveryNotePreview {
+    id: number;
+    title?: string;
+    orderNumber?: string;
+    orderDate?: string;
+    customerName?: string;
+    customerAddress?: string;
+    customerPhone?: string;
+    warehouseAddress?: string;
+    makerName?: string;
+    outboundCompanyName?: string;
+    remark?: string;
+    deliveryNotePreviewed?: boolean;
+    deliveryNotePreviewTime?: string;
+    lines: DeliveryNoteLine[];
   }
 
   export interface SourceSalesOrderLine {
@@ -345,6 +399,69 @@ export function cancelApproveSalesDelivery(id: number) {
   return requestClient.put('/sales/delivery/cancel-approve', null, {
     params: { id },
   });
+}
+
+export function updateSalesDeliveryPaymentStatus(
+  id: number,
+  paymentStatus: number,
+) {
+  return requestClient.put('/sales/delivery/payment-status', {
+    id,
+    paymentStatus,
+  });
+}
+
+export function getSalesDeliveryAdjacent(
+  id: number,
+  params: SalesSalesDeliveryApi.SalesDeliveryPageParam,
+) {
+  return requestClient.get<SalesSalesDeliveryApi.AdjacentDelivery>(
+    '/sales/delivery/adjacent',
+    {
+      params: {
+        ...params,
+        id,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
+  );
+}
+
+export function getSalesDeliveryAttachmentFiles(id: number) {
+  return requestClient.get<SalesSalesDeliveryApi.AttachmentFile[]>(
+    '/sales/delivery/attachment-files',
+    { params: { id } },
+  );
+}
+
+export function mergeSalesDeliveryAttachmentFiles(
+  id: number,
+  fileTypes: string[],
+) {
+  return requestClient.instance({
+    data: { id, fileTypes },
+    method: 'POST',
+    responseReturn: 'body',
+    responseType: 'blob',
+    url: '/sales/delivery/attachment-files/merge',
+  } as any) as Promise<Blob>;
+}
+
+export function getSalesDeliveryNotePreview(id: number) {
+  return requestClient.get<SalesSalesDeliveryApi.DeliveryNotePreview>(
+    '/sales/delivery/delivery-note/preview',
+    { params: { id } },
+  );
+}
+
+export function markSalesDeliveryNotePreviewed(id: number) {
+  return requestClient.put(
+    '/sales/delivery/delivery-note/mark-previewed',
+    null,
+    {
+      params: { id },
+    },
+  );
 }
 
 export function generateSalesDeliveryNumber(prefix: string, orderDate: string) {

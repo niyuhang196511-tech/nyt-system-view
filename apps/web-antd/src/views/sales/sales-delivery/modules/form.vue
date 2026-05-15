@@ -6,14 +6,16 @@ import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { Button, message } from 'ant-design-vue';
+import { Button, message, Tag } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import {
   createSalesDelivery,
   getSalesDelivery,
+  getSalesDeliveryAdjacent,
   getSourceSalesOrder,
   updateSalesDelivery,
+  updateSalesDeliveryPaymentStatus,
 } from '#/api/sales/sales-delivery';
 import { $t } from '#/locales';
 
@@ -23,6 +25,8 @@ import {
   SALES_ORDER_TYPE,
 } from '../../composables/useOrderNumber';
 import { useFormSchema } from '../data';
+import AttachmentFileModal from './attachment-file-modal.vue';
+import DeliveryNotePreviewModal from './delivery-note-preview-modal.vue';
 import SalesDeliveryItemForm from './item-form.vue';
 import SourceSalesOrderPicker from './source-sales-order-picker.vue';
 
@@ -31,6 +35,10 @@ const formData = ref<SalesSalesDeliveryApi.SalesDelivery>();
 const formType = ref('');
 const itemFormRef = ref<InstanceType<typeof SalesDeliveryItemForm>>();
 const sourcePickerOpen = ref(false);
+const attachmentModalOpen = ref(false);
+const deliveryNotePreviewOpen = ref(false);
+const searchValues = ref<Record<string, any>>({});
+const adjacent = ref<{ nextId?: number; previousId?: number }>({});
 const sourceSalesOrderSummary = ref<SalesSalesDeliveryApi.SourceSalesOrder[]>(
   [],
 );
@@ -222,6 +230,73 @@ async function clearSourceSalesOrder() {
   });
 }
 
+async function loadDetail(id: number) {
+  formData.value = await getSalesDelivery(id);
+  const sourceIds =
+    formData.value.sourceSalesOrderIds &&
+    formData.value.sourceSalesOrderIds.length > 0
+      ? formData.value.sourceSalesOrderIds
+      : formData.value.salesOrderId
+        ? [formData.value.salesOrderId]
+        : [];
+  if (sourceIds.length > 0) {
+    try {
+      sourceSalesOrderSummary.value = await Promise.all(
+        sourceIds.map((sourceId) => getSourceSalesOrder(sourceId)),
+      );
+    } catch {
+      sourceSalesOrderSummary.value = [
+        {
+          id: sourceIds[0]!,
+          orderDate: '',
+          orderNumber: String(sourceIds[0]),
+          customerId: formData.value.customerId,
+          customerName: formData.value.customerName,
+          salesmanId: undefined,
+          status: formData.value.status,
+          totalAmount: formData.value.totalAmount,
+          lines: [],
+        },
+      ];
+    }
+  } else {
+    sourceSalesOrderSummary.value = [];
+  }
+  await formApi.setValues(formData.value);
+  if (formType.value === 'detail') {
+    adjacent.value = await getSalesDeliveryAdjacent(
+      id,
+      searchValues.value as any,
+    );
+  }
+}
+
+async function navigateDetail(id?: number) {
+  if (!id) return;
+  modalApi.lock();
+  try {
+    await loadDetail(id);
+  } finally {
+    modalApi.unlock();
+  }
+}
+
+async function togglePaymentStatus() {
+  if (!formData.value?.id) return;
+  const nextStatus = formData.value.paymentStatus === 1 ? 0 : 1;
+  await updateSalesDeliveryPaymentStatus(formData.value.id, nextStatus);
+  message.success('付款状态已更新');
+  await loadDetail(formData.value.id);
+  emit('success');
+}
+
+function handlePreviewed() {
+  if (formData.value) {
+    formData.value.deliveryNotePreviewed = true;
+  }
+  emit('success');
+}
+
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
     if (
@@ -274,11 +349,20 @@ const [Modal, modalApi] = useVbenModal({
     if (!isOpen) {
       formData.value = undefined;
       sourcePickerOpen.value = false;
+      attachmentModalOpen.value = false;
+      deliveryNotePreviewOpen.value = false;
       sourceSalesOrderSummary.value = [];
+      adjacent.value = {};
+      searchValues.value = {};
       return;
     }
-    const data = modalApi.getData<{ id?: number; type: string }>();
+    const data = modalApi.getData<{
+      id?: number;
+      searchValues?: Record<string, any>;
+      type: string;
+    }>();
     formType.value = data.type;
+    searchValues.value = data.searchValues ?? {};
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       const today = getCurrentOrderDate();
@@ -293,37 +377,7 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     try {
-      formData.value = await getSalesDelivery(data.id);
-      const sourceIds =
-        formData.value.sourceSalesOrderIds && formData.value.sourceSalesOrderIds.length > 0
-          ? formData.value.sourceSalesOrderIds
-          : formData.value.salesOrderId
-            ? [formData.value.salesOrderId]
-            : [];
-      if (sourceIds.length > 0) {
-        try {
-          sourceSalesOrderSummary.value = await Promise.all(
-            sourceIds.map((id) => getSourceSalesOrder(id)),
-          );
-        } catch {
-          sourceSalesOrderSummary.value = [
-            {
-              id: sourceIds[0]!,
-              orderDate: '',
-              orderNumber: String(sourceIds[0]),
-              customerId: formData.value.customerId,
-              customerName: formData.value.customerName,
-              salesmanId: undefined,
-              status: formData.value.status,
-              totalAmount: formData.value.totalAmount,
-              lines: [],
-            },
-          ];
-        }
-      } else {
-        sourceSalesOrderSummary.value = [];
-      }
-      await formApi.setValues(formData.value);
+      await loadDetail(data.id);
     } finally {
       modalApi.unlock();
     }
@@ -337,6 +391,45 @@ const [Modal, modalApi] = useVbenModal({
     class="w-full"
     :show-confirm-button="formType !== 'detail'"
   >
+    <div
+      v-if="formType === 'detail'"
+      class="mx-3 mb-3 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-white p-3"
+    >
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          :disabled="!adjacent.previousId"
+          @click="navigateDetail(adjacent.previousId)"
+        >
+          上一条
+        </Button>
+        <Button
+          :disabled="!adjacent.nextId"
+          @click="navigateDetail(adjacent.nextId)"
+        >
+          下一条
+        </Button>
+        <Tag :color="formData?.paymentStatus === 1 ? 'green' : 'orange'">
+          {{ formData?.paymentStatus === 1 ? '已付款' : '未付款' }}
+        </Tag>
+        <Tag :color="formData?.invoiceStatus === 1 ? 'green' : 'default'">
+          {{ formData?.invoiceStatus === 1 ? '已开票' : '未开票' }}
+        </Tag>
+        <Tag :color="formData?.deliveryNotePreviewed ? 'blue' : 'default'">
+          {{
+            formData?.deliveryNotePreviewed ? '随货单已预览' : '随货单未预览'
+          }}
+        </Tag>
+      </div>
+      <div v-if="formData?.status === 1" class="flex flex-wrap gap-2">
+        <Button @click="togglePaymentStatus">
+          {{ formData?.paymentStatus === 1 ? '标记未付款' : '标记已付款' }}
+        </Button>
+        <Button @click="attachmentModalOpen = true">打印随货文件</Button>
+        <Button type="primary" @click="deliveryNotePreviewOpen = true">
+          随货单预览
+        </Button>
+      </div>
+    </div>
     <div class="mx-3 mb-3 rounded border border-slate-200 bg-slate-50 p-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
@@ -392,6 +485,15 @@ const [Modal, modalApi] = useVbenModal({
     <SourceSalesOrderPicker
       v-model:open="sourcePickerOpen"
       @confirm="handleSourceSalesOrderConfirm"
+    />
+    <AttachmentFileModal
+      v-model:open="attachmentModalOpen"
+      :delivery-id="formData?.id"
+    />
+    <DeliveryNotePreviewModal
+      v-model:open="deliveryNotePreviewOpen"
+      :delivery-id="formData?.id"
+      @previewed="handlePreviewed"
     />
   </Modal>
 </template>

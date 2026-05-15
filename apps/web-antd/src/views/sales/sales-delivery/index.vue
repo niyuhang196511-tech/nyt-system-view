@@ -42,7 +42,13 @@ function handleEdit(row: SalesSalesDeliveryApi.SalesDelivery) {
 }
 
 function handleDetail(row: SalesSalesDeliveryApi.SalesDelivery) {
-  formModalApi.setData({ type: 'detail', id: row.id }).open();
+  formModalApi
+    .setData({
+      type: 'detail',
+      id: row.id,
+      searchValues: currentSearchValues,
+    })
+    .open();
 }
 
 async function handleDelete(id: number) {
@@ -70,7 +76,8 @@ async function handleApprove(row: SalesSalesDeliveryApi.SalesDelivery) {
   }
 }
 
-async function handleExportDocx(row: SalesSalesDeliveryApi.SalesDelivery) {
+// eslint-disable-next-line no-unused-vars
+async function _handleExportDocx(row: SalesSalesDeliveryApi.SalesDelivery) {
   const hide = message.loading({ content: '正在生成文档...', duration: 0 });
   try {
     const detail = await getSalesDelivery(row.id!);
@@ -104,6 +111,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
+          currentSearchValues = { ...formValues };
           return await getSalesDeliveryPage({
             pageNo: page.currentPage,
             pageSize: page.pageSize,
@@ -122,6 +130,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     },
   } as VxeTableGridOptions<SalesSalesDeliveryApi.SalesDelivery>,
 });
+
+let currentSearchValues: Record<string, any> = {};
 </script>
 
 <template>

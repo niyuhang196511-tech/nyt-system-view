@@ -5,6 +5,16 @@ import { getCooperationList } from '#/api/company/cooperation';
 import { STATUS_OPTIONS } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
 
+export const PAYMENT_STATUS_OPTIONS = [
+  { label: '未付款', value: 0 },
+  { label: '已付款', value: 1 },
+];
+
+export const INVOICE_STATUS_OPTIONS = [
+  { label: '未开票', value: 0 },
+  { label: '已开票', value: 1 },
+];
+
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
     {
@@ -38,6 +48,26 @@ export function useGridFormSchema(): VbenFormSchema[] {
         allowClear: true,
       },
     },
+    {
+      fieldName: 'paymentStatus',
+      label: '付款状态',
+      component: 'Select',
+      componentProps: {
+        options: PAYMENT_STATUS_OPTIONS,
+        placeholder: '请选择付款状态',
+        allowClear: true,
+      },
+    },
+    {
+      fieldName: 'invoiceStatus',
+      label: '开票状态',
+      component: 'Select',
+      componentProps: {
+        options: INVOICE_STATUS_OPTIONS,
+        placeholder: '请选择开票状态',
+        allowClear: true,
+      },
+    },
   ];
 }
 
@@ -66,8 +96,28 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
         STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
     },
     {
+      field: 'paymentStatus',
+      title: '付款状态',
+      width: 100,
+      formatter: ({ cellValue }) =>
+        PAYMENT_STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+    },
+    {
+      field: 'invoiceStatus',
+      title: '开票状态',
+      width: 100,
+      formatter: ({ cellValue }) =>
+        INVOICE_STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+    },
+    {
+      field: 'deliveryNotePreviewed',
+      title: '随货单预览',
+      width: 120,
+      formatter: ({ cellValue }) => (cellValue ? '已预览' : '未预览'),
+    },
+    {
       title: '操作',
-      width: 220,
+      width: 260,
       fixed: 'right',
       slots: { default: 'actions' },
     },
