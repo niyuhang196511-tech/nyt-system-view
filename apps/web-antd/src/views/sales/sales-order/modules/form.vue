@@ -30,6 +30,7 @@ const emit = defineEmits(['success']);
 const formData = ref<SalesSalesOrderApi.SalesOrder>();
 const formType = ref('');
 const itemFormRef = ref<InstanceType<typeof SalesOrderItemForm>>();
+const currentCustomerId = ref<number>();
 const importedSourcePurchaseOrderId = ref<number>();
 const sourcePurchaseOrderSummary =
   ref<SalesSalesOrderApi.SourcePurchaseOrder>();
@@ -37,7 +38,6 @@ const sourcePickerOpen = ref(false);
 
 const router = useRouter();
 
-/* eslint-disable unicorn/no-nested-ternary */
 const getTitle = computed(() =>
   formType.value === 'create'
     ? $t('ui.actionTitle.create', ['销售订单'])
@@ -62,6 +62,9 @@ const [Form, formApi] = useVbenForm({
       values.orderDate
     ) {
       await regenerateOrderNo(values.orderDate);
+    }
+    if (changedFields.includes('customerId')) {
+      currentCustomerId.value = values.customerId;
     }
   },
 });
@@ -100,6 +103,7 @@ const handleUpdateLines = (lines: SalesSalesOrderApi.SalesOrderLine[]) => {
   if (shouldClearSource) {
     importedSourcePurchaseOrderId.value = undefined;
     sourcePurchaseOrderSummary.value = undefined;
+    currentCustomerId.value = undefined;
     formData.value = {
       ...formData.value,
       customerId: undefined as any,
@@ -171,6 +175,7 @@ function handleSourcePurchaseOrderConfirm(
     sourcePurchaseOrderId: Number(sourceOrder.id),
     sourcePurchaseOrderIds: [Number(sourceOrder.id)],
   };
+  currentCustomerId.value = sourceOrder.companyId as number;
   formApi.setValues({
     customerId: sourceOrder.companyId,
     sourcePurchaseOrderId: Number(sourceOrder.id),
@@ -185,6 +190,7 @@ function clearSourcePurchaseOrder(updateForm = true) {
   );
   importedSourcePurchaseOrderId.value = undefined;
   sourcePurchaseOrderSummary.value = undefined;
+  currentCustomerId.value = undefined;
   formData.value = {
     ...(formData.value ?? ({} as SalesSalesOrderApi.SalesOrder)),
     customerId: undefined as any,
@@ -233,7 +239,7 @@ function normalizeFormOrderDate(value: any) {
     return `${date.getFullYear()}-${month}-${day}`;
   }
   if (Array.isArray(value) && value.length >= 3) {
-    const [year, month, day] = value.map((item) => Number(item));
+    const [year, month, day] = value.map(Number);
     if ([year, month, day].some((item) => Number.isNaN(item))) {
       return undefined;
     }
@@ -298,12 +304,14 @@ const [Modal, modalApi] = useVbenModal({
         orderDate: today,
         sourcePurchaseOrderId: undefined,
       });
+      currentCustomerId.value = undefined;
       await regenerateOrderNo(today);
       return;
     }
     modalApi.lock();
     try {
       formData.value = await getSalesOrder(data.id);
+      currentCustomerId.value = formData.value.customerId;
       importedSourcePurchaseOrderId.value =
         formData.value.sourcePurchaseOrderId;
       if (formData.value.sourcePurchaseOrderId) {
@@ -381,6 +389,7 @@ const [Modal, modalApi] = useVbenModal({
         <SalesOrderItemForm
           ref="itemFormRef"
           :lines="formData?.lines ?? []"
+          :customer-id="currentCustomerId"
           :disabled="formType === 'detail'"
           @update:lines="handleUpdateLines"
         />

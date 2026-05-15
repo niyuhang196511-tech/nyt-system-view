@@ -123,7 +123,7 @@ function normalizeDateValue(value: any): string | undefined {
     return `${value.getFullYear()}-${toTwoDigits(value.getMonth() + 1)}-${toTwoDigits(value.getDate())}`;
   }
   if (Array.isArray(value) && value.length >= 3) {
-    const [year, month, day] = value.map((item) => Number(item));
+    const [year, month, day] = value.map(Number);
     if ([year, month, day].some((item) => Number.isNaN(item))) {
       return undefined;
     }
@@ -301,5 +301,14 @@ export function cancelApproveSalesOrder(id: number) {
 export function generateSalesOrderNumber(prefix: string, orderDate: string) {
   return requestClient.get<string>('/sales/sales-order/generate-order-number', {
     params: { prefix, orderDate },
+  });
+}
+
+/**
+ * 校验客户和当前公司是否具备型号对应产品经营范围。
+ */
+export function checkSalesOrderModelScope(customerId: number, modelId: number) {
+  return requestClient.get<boolean>('/sales/sales-order/check-model-scope', {
+    params: { customerId, modelId },
   });
 }

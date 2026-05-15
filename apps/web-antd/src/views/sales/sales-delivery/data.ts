@@ -2,13 +2,8 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
+import { STATUS_OPTIONS } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
-
-import {
-  STATUS_OPTIONS,
-} from '#/views/sales/common/constants';
-
-
 
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -106,19 +101,9 @@ export function useFormSchema(): VbenFormSchema[] {
     },
     {
       fieldName: 'customerId',
-      label: '客户',
-      component: 'ApiSelect',
-      componentProps: {
-        placeholder: '请选择客户',
-        allowClear: true,
-        showSearch: true,
-        api: getCooperationList,
-        fieldNames: {
-          label: 'cooperationCompanyName',
-          value: 'cooperationCompanyId',
-        },
-      },
+      component: 'Input',
       rules: 'required',
+      dependencies: { triggerFields: [''], show: () => false },
     },
     {
       fieldName: 'remark',
@@ -153,6 +138,12 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
   return centerColumns([
     { type: 'seq', title: '序号', width: 50, fixed: 'left' },
     {
+      field: 'sourceSalesOrderNumber',
+      title: '来源销售订单',
+      width: 170,
+      slots: { default: 'sourceSalesOrderNumber' },
+    },
+    {
       field: 'productName',
       title: '产品名称',
       width: 180,
@@ -167,8 +158,14 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
     {
       field: 'batchNo',
       title: '批次号',
-      width: 150,
+      width: 180,
       slots: { default: 'batchNo' },
+    },
+    {
+      field: 'availableQuantity',
+      title: '来源订单剩余基本数量',
+      width: 170,
+      slots: { default: 'availableQuantity' },
     },
     {
       field: 'outQty',

@@ -9,6 +9,7 @@ import {
   fetchPurchaseOrderLatestPrice,
   getPurchaseOrderRecentModels,
 } from '#/api/sales/purchase-order';
+import { checkSalesOrderModelScope } from '#/api/sales/sales-order';
 
 export interface ModelPickerItem {
   modelId: number;
@@ -259,4 +260,14 @@ export function ensurePurchaseOrderModelScope(
   modelId: number,
 ) {
   return checkPurchaseOrderModelScope(supplierId, modelId);
+}
+
+/**
+ * 校验销售订单客户和当前公司是否具备型号经营范围。
+ */
+export function ensureSalesOrderModelScope(
+  customerId: number,
+  modelId: number,
+) {
+  return checkSalesOrderModelScope(customerId, modelId);
 }

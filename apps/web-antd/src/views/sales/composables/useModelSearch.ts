@@ -42,6 +42,7 @@ export { searchModelsPage } from '#/api/sales/model-search';
 
 export {
   ensurePurchaseOrderModelScope,
+  ensureSalesOrderModelScope,
   fetchDefaultModelCandidates,
   fetchLatestPurchasePrice,
   fetchProductModelUnits,

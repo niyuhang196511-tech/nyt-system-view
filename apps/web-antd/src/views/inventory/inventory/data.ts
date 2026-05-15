@@ -64,6 +64,7 @@ export function useOperationColumns(): VxeTableGridOptions['columns'] {
     2: '采购退货',
     3: '销货出库',
     4: '销售退货',
+    5: '销货取消审核入库',
   };
   const ORDER_TYPE_MAP: Record<number, string> = {
     1: '采购入库单',

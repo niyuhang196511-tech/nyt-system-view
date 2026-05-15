@@ -8,13 +8,14 @@ import type { SalesSalesOrderApi } from '#/api/sales/sales-order';
 
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
-import { InputNumber, Select } from 'ant-design-vue';
+import { InputNumber, message, Select } from 'ant-design-vue';
 
 import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { requestClient } from '#/api/request';
 
 import ModelPicker from '../../components/model-picker.vue';
 import {
+  ensureSalesOrderModelScope,
   fetchDefaultModelCandidates,
   fetchProductModelUnits,
   searchModelsByKeyword,
@@ -42,11 +43,13 @@ type LineRow = SalesSalesOrderApi.SalesOrderLine & {
 };
 
 interface Props {
+  customerId?: number;
   disabled?: boolean;
   lines?: SalesSalesOrderApi.SalesOrderLine[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  customerId: undefined,
   lines: () => [],
   disabled: false,
 });
@@ -249,6 +252,36 @@ async function fetchCurrentStock(modelId: number): Promise<number> {
   }
 }
 
+/**
+ * 校验销售订单客户和当前公司是否具备当前型号经营范围。
+ */
+async function ensureCustomerModelScope(modelId: number) {
+  const customerId = Number(props.customerId || 0);
+  if (!customerId) {
+    message.warning('请先选择客户');
+    return false;
+  }
+  if (!modelId) {
+    return true;
+  }
+  try {
+    const inScope = await ensureSalesOrderModelScope(customerId, modelId);
+    if (!inScope) {
+      message.warning('该客户或当前公司不具备所选产品的经营范围');
+      return false;
+    }
+    return true;
+  } catch (error: any) {
+    const errorMessage =
+      error?.response?.data?.msg ||
+      error?.response?.data?.message ||
+      error?.message ||
+      '经营范围校验失败，请稍后重试';
+    message.warning(errorMessage);
+    return false;
+  }
+}
+
 async function handleModelChange(
   modelId: number | string | undefined,
   row: LineRow,
@@ -262,6 +295,12 @@ async function handleModelChange(
   }
   const model = findModelOption(nextModelId, row);
   if (!model) {
+    resetLineRow(row);
+    calcTotalPrice(row);
+    return;
+  }
+  // 按需求：先校验经营范围，通过后再写入明细行。
+  if (!(await ensureCustomerModelScope(nextModelId))) {
     resetLineRow(row);
     calcTotalPrice(row);
     return;
@@ -440,6 +479,10 @@ function handleUnitChange(unitId: number | string | undefined, row: LineRow) {
 }
 
 function handleAdd() {
+  if (!props.customerId) {
+    message.warning('请先选择客户');
+    return;
+  }
   const seq =
     tableData.value.length > 0
       ? Math.max(...tableData.value.map((item) => item.seq ?? 0)) + 1

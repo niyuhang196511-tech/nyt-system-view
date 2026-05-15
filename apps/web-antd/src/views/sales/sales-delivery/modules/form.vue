@@ -1,17 +1,18 @@
 <script lang="ts" setup>
 import type { SalesSalesDeliveryApi } from '#/api/sales/sales-delivery';
 
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { Button, message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import {
   createSalesDelivery,
   getSalesDelivery,
+  getSourceSalesOrder,
   updateSalesDelivery,
 } from '#/api/sales/sales-delivery';
 import { $t } from '#/locales';
@@ -23,15 +24,26 @@ import {
 } from '../../composables/useOrderNumber';
 import { useFormSchema } from '../data';
 import SalesDeliveryItemForm from './item-form.vue';
+import SourceSalesOrderPicker from './source-sales-order-picker.vue';
 
 const emit = defineEmits(['success']);
 const formData = ref<SalesSalesDeliveryApi.SalesDelivery>();
 const formType = ref('');
 const itemFormRef = ref<InstanceType<typeof SalesDeliveryItemForm>>();
+const sourcePickerOpen = ref(false);
+const sourceSalesOrderSummary = ref<SalesSalesDeliveryApi.SourceSalesOrder[]>(
+  [],
+);
 
 const router = useRouter();
 
-/* eslint-disable unicorn/no-nested-ternary */
+function toCurrentUnitFloor(baseQuantity: number, unitConversion: number) {
+  if (unitConversion <= 0) {
+    return Math.floor(baseQuantity);
+  }
+  return Math.floor(baseQuantity / unitConversion);
+}
+
 const getTitle = computed(() =>
   formType.value === 'create'
     ? $t('ui.actionTitle.create', ['销货单'])
@@ -94,8 +106,131 @@ const handleUpdateLines = (
   formApi.setValues({ lines, totalAmount });
 };
 
+function calculateTotalAmount(
+  lines: SalesSalesDeliveryApi.SalesDeliveryLine[],
+) {
+  return lines.reduce(
+    (sum, line) =>
+      sum +
+      Number(line.unitQuantity ?? line.outQty ?? 0) *
+        Number(line.unitPrice ?? 0),
+    0,
+  );
+}
+
+function buildSourceLines(
+  orders: SalesSalesDeliveryApi.SourceSalesOrder[],
+): SalesSalesDeliveryApi.SalesDeliveryLine[] {
+  const rows: SalesSalesDeliveryApi.SalesDeliveryLine[] = [];
+  for (const order of orders) {
+    for (const line of order.lines ?? []) {
+      const unitConversion = Number(line.unitConversion ?? 1);
+      const baseQuantity = Number(line.remainingQuantity ?? 0);
+      const unitQuantity = toCurrentUnitFloor(baseQuantity, unitConversion);
+      rows.push({
+        seq: rows.length + 1,
+        sourceSalesOrderId: order.id,
+        sourceSalesOrderLineId: line.id,
+        sourceLineId: line.id,
+        sourceSalesOrderNumber: order.orderNumber ?? line.orderNumber,
+        sourceRemainingQuantity: baseQuantity,
+        availableQuantity: baseQuantity,
+        productId: line.productId,
+        productName: line.productName,
+        modelId: line.modelId,
+        modelName: line.modelName,
+        modelCode: line.modelCode,
+        batchNo: '',
+        batchNumber: '',
+        unitId: line.unitId,
+        unitName: line.unitName,
+        unit: line.unitName,
+        unitConversion,
+        unitQuantity,
+        outQty: unitQuantity,
+        baseQuantity,
+        quantity: baseQuantity,
+        unitPrice: Number(line.unitPrice ?? 0),
+      } as SalesSalesDeliveryApi.SalesDeliveryLine);
+    }
+  }
+  return rows;
+}
+
+async function handleSourceSalesOrderConfirm(
+  orders: SalesSalesDeliveryApi.SourceSalesOrder[],
+) {
+  const firstOrder = orders[0];
+  if (!firstOrder) {
+    return;
+  }
+  const mixedCustomerOrder = orders.find(
+    (order) => order.customerId !== firstOrder.customerId,
+  );
+  if (mixedCustomerOrder) {
+    message.warning('销货单只能选择同一客户的销售订单');
+    return;
+  }
+  const sourceSalesOrderIds = orders.map((order) => order.id);
+  const sourceLines = buildSourceLines(orders);
+  sourceSalesOrderSummary.value = orders;
+  formData.value = {
+    ...(formData.value ?? ({} as SalesSalesDeliveryApi.SalesDelivery)),
+    customerId: firstOrder.customerId,
+    customerName: firstOrder.customerName,
+    salesOrderId: firstOrder.id,
+    sourceSalesOrderIds,
+    lines: sourceLines,
+  };
+  await formApi.setValues({
+    customerId: firstOrder.customerId,
+    salesOrderId: firstOrder.id,
+    sourceSalesOrderIds,
+    lines: sourceLines,
+    totalAmount: calculateTotalAmount(sourceLines),
+  });
+  await nextTick();
+  const itemFormInstance = Array.isArray(itemFormRef.value)
+    ? itemFormRef.value[0]
+    : itemFormRef.value;
+  const importedLines = await itemFormInstance?.importSourceLines(orders);
+  if (importedLines) {
+    handleUpdateLines(importedLines);
+  }
+}
+
+function openSourceSalesOrderPicker() {
+  sourcePickerOpen.value = true;
+}
+
+async function clearSourceSalesOrder() {
+  sourceSalesOrderSummary.value = [];
+  formData.value = {
+    ...(formData.value ?? ({} as SalesSalesDeliveryApi.SalesDelivery)),
+    customerId: undefined as any,
+    customerName: undefined,
+    salesOrderId: undefined,
+    sourceSalesOrderIds: [],
+    lines: [],
+  };
+  await formApi.setValues({
+    customerId: undefined,
+    salesOrderId: undefined,
+    sourceSalesOrderIds: [],
+    lines: [],
+    totalAmount: 0,
+  });
+}
+
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
+    if (
+      !formData.value?.salesOrderId ||
+      sourceSalesOrderSummary.value.length === 0
+    ) {
+      message.warning('请选择来源销售订单');
+      return;
+    }
     const { valid } = await formApi.validate();
     if (!valid) {
       return;
@@ -113,6 +248,17 @@ const [Modal, modalApi] = useVbenModal({
     const data =
       (await formApi.getValues()) as SalesSalesDeliveryApi.SalesDelivery;
     data.lines = formData.value?.lines ?? [];
+    data.sourceSalesOrderIds = formData.value?.sourceSalesOrderIds ?? [
+      ...new Set(
+        (data.lines ?? [])
+          .map((line) => line.sourceSalesOrderId)
+          .filter(Boolean),
+      ),
+    ];
+    data.salesOrderId =
+      data.salesOrderId ??
+      data.sourceSalesOrderIds?.[0] ??
+      data.lines?.[0]?.sourceSalesOrderId;
     try {
       await (formType.value === 'create'
         ? createSalesDelivery(data)
@@ -127,6 +273,8 @@ const [Modal, modalApi] = useVbenModal({
   async onOpenChange(isOpen: boolean) {
     if (!isOpen) {
       formData.value = undefined;
+      sourcePickerOpen.value = false;
+      sourceSalesOrderSummary.value = [];
       return;
     }
     const data = modalApi.getData<{ id?: number; type: string }>();
@@ -134,13 +282,47 @@ const [Modal, modalApi] = useVbenModal({
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       const today = getCurrentOrderDate();
-      await formApi.setValues({ orderDate: today });
+      await formApi.setValues({
+        orderDate: today,
+        customerId: undefined,
+        salesOrderId: undefined,
+        sourceSalesOrderIds: [],
+      });
       await regenerateOrderNo(today);
       return;
     }
     modalApi.lock();
     try {
       formData.value = await getSalesDelivery(data.id);
+      const sourceIds =
+        formData.value.sourceSalesOrderIds && formData.value.sourceSalesOrderIds.length > 0
+          ? formData.value.sourceSalesOrderIds
+          : formData.value.salesOrderId
+            ? [formData.value.salesOrderId]
+            : [];
+      if (sourceIds.length > 0) {
+        try {
+          sourceSalesOrderSummary.value = await Promise.all(
+            sourceIds.map((id) => getSourceSalesOrder(id)),
+          );
+        } catch {
+          sourceSalesOrderSummary.value = [
+            {
+              id: sourceIds[0]!,
+              orderDate: '',
+              orderNumber: String(sourceIds[0]),
+              customerId: formData.value.customerId,
+              customerName: formData.value.customerName,
+              salesmanId: undefined,
+              status: formData.value.status,
+              totalAmount: formData.value.totalAmount,
+              lines: [],
+            },
+          ];
+        }
+      } else {
+        sourceSalesOrderSummary.value = [];
+      }
       await formApi.setValues(formData.value);
     } finally {
       modalApi.unlock();
@@ -155,6 +337,48 @@ const [Modal, modalApi] = useVbenModal({
     class="w-full"
     :show-confirm-button="formType !== 'detail'"
   >
+    <div class="mx-3 mb-3 rounded border border-slate-200 bg-slate-50 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-sm font-medium text-slate-800">来源销售订单</div>
+          <div
+            v-if="sourceSalesOrderSummary.length > 0"
+            class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-slate-600"
+          >
+            <span>
+              {{
+                sourceSalesOrderSummary
+                  .map((order) => order.orderNumber || order.id)
+                  .join('、')
+              }}
+            </span>
+            <span class="text-slate-300">|</span>
+            <span>{{ sourceSalesOrderSummary[0]?.customerName || '-' }}</span>
+            <span class="text-slate-300">|</span>
+            <span>
+              {{ sourceSalesOrderSummary[0]?.orderDate || '日期待加载' }}
+            </span>
+            <span class="text-slate-300">|</span>
+            <span>已选 {{ formData?.lines?.length ?? 0 }} 行</span>
+          </div>
+          <div v-else class="mt-1 text-sm text-slate-400">
+            未选择来源销售订单
+          </div>
+        </div>
+        <div v-if="formType === 'create'" class="flex shrink-0 flex-wrap gap-2">
+          <Button type="primary" @click="openSourceSalesOrderPicker">
+            选择销售订单
+          </Button>
+          <Button
+            v-if="sourceSalesOrderSummary.length > 0"
+            danger
+            @click="clearSourceSalesOrder"
+          >
+            清空销售订单
+          </Button>
+        </div>
+      </div>
+    </div>
     <Form class="mx-3">
       <template #lines>
         <SalesDeliveryItemForm
@@ -165,5 +389,9 @@ const [Modal, modalApi] = useVbenModal({
         />
       </template>
     </Form>
+    <SourceSalesOrderPicker
+      v-model:open="sourcePickerOpen"
+      @confirm="handleSourceSalesOrderConfirm"
+    />
   </Modal>
 </template>
