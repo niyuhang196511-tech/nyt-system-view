@@ -6,6 +6,7 @@ export namespace InventoryApi {
   /** 库存信息 */
   export interface Inventory {
     id?: number;
+    productId?: number; // 产品ID
     modelId: number; // 型号ID
     modelName?: string; // 型号名称
     productName?: string; // 产品名称
@@ -14,6 +15,9 @@ export namespace InventoryApi {
     quantity: number; // 库存数量
     productionDate?: string; // 生产日期
     expiryDate?: string; // 失效日期
+    registrationId?: number; // 注册证ID
+    regNumber?: string; // 注册证号
+    regExpiryDate?: string; // 注册证有效期
   }
 
   /** 库存操作记录 */
@@ -49,9 +53,10 @@ export function getInventory(id: number) {
 }
 
 /** 根据型号查询库存列表（含批号和数量） */
-export function getInventoryListByModel(modelId: number) {
+export function getInventoryListByModel(modelId: number, includeZero = false) {
   return requestClient.get<InventoryApi.Inventory[]>(
-    `/inventory/inventory/list-by-model?modelId=${modelId}`,
+    '/inventory/inventory/list-by-model',
+    { params: { modelId, includeZero } },
   );
 }
 

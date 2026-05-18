@@ -41,6 +41,7 @@ export { searchModelsPage } from '#/api/sales/model-search';
  */
 
 export {
+  ensurePurchaseInboundModelScope,
   ensurePurchaseOrderModelScope,
   ensureSalesOrderModelScope,
   fetchDefaultModelCandidates,

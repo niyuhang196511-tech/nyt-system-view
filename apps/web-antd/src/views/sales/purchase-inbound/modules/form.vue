@@ -1,17 +1,16 @@
 <script lang="ts" setup>
 import type { SalesPurchaseInboundApi } from '#/api/sales/purchase-inbound';
 
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { Button, message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import {
   createPurchaseInbound,
-  getAvailableSalesDeliveriesBySupplier,
   getPurchaseInbound,
   updatePurchaseInbound,
 } from '#/api/sales/purchase-inbound';
@@ -24,16 +23,26 @@ import {
 } from '../../composables/useOrderNumber';
 import { useFormSchema } from '../data';
 import PurchaseInboundItemForm from './item-form.vue';
+import SourceSalesDeliveryPicker from './source-sales-delivery-picker.vue';
 
 const emit = defineEmits(['success']);
 const formData = ref<SalesPurchaseInboundApi.PurchaseInbound>();
 const formType = ref('');
 const itemFormRef = ref<InstanceType<typeof PurchaseInboundItemForm>>();
+const lineRows = ref<SalesPurchaseInboundApi.PurchaseInboundLine[]>([]);
+const currentSupplierId = ref<number>();
+const importedSourceSalesDeliveryId = ref<number>();
+const sourceSalesDeliverySummary =
+  ref<SalesPurchaseInboundApi.SourceSalesDelivery>();
+const sourcePickerOpen = ref(false);
+const initializingForm = ref(false);
 
 const router = useRouter();
-const sourceDeliveryOptions = ref<{ label: string; value: number }[]>([]);
+const sourceType = ref(1);
+const hasSourceSalesDelivery = computed(() =>
+  Boolean(importedSourceSalesDeliveryId.value),
+);
 
-/* eslint-disable unicorn/no-nested-ternary */
 const getTitle = computed(() =>
   formType.value === 'create'
     ? $t('ui.actionTitle.create', ['采购入库'])
@@ -52,6 +61,9 @@ const [Form, formApi] = useVbenForm({
   schema: useFormSchema(),
   showDefaultActions: false,
   handleValuesChange: async (values, changedFields) => {
+    if (initializingForm.value) {
+      return;
+    }
     if (
       changedFields.includes('orderDate') &&
       formType.value === 'create' &&
@@ -60,16 +72,30 @@ const [Form, formApi] = useVbenForm({
       await regenerateOrderNo(values.orderDate);
     }
     if (changedFields.includes('sourceType')) {
-      if (Number(values.sourceType) === 1) {
-        formApi.setValues({
-          sourceSaleDeliveryId: undefined,
-          saleDeliveryId: undefined,
-        });
-      }
-      await reloadSourceDeliveryOptions(values as Record<string, any>);
+      sourceType.value = Number(values.sourceType || 1);
     }
     if (changedFields.includes('supplierId')) {
-      await reloadSourceDeliveryOptions(values as Record<string, any>);
+      const nextSupplierId = Number(values.supplierId);
+      formData.value = {
+        ...(formData.value ?? ({} as SalesPurchaseInboundApi.PurchaseInbound)),
+        supplierId: Number.isFinite(nextSupplierId)
+          ? nextSupplierId
+          : undefined,
+      } as SalesPurchaseInboundApi.PurchaseInbound;
+      currentSupplierId.value = Number.isFinite(nextSupplierId)
+        ? nextSupplierId
+        : undefined;
+      const sourceSupplierId = Number(
+        sourceSalesDeliverySummary.value?.customerId,
+      );
+      if (
+        importedSourceSalesDeliveryId.value &&
+        Number.isFinite(nextSupplierId) &&
+        Number.isFinite(sourceSupplierId) &&
+        nextSupplierId !== sourceSupplierId
+      ) {
+        clearSourceSalesDelivery(true);
+      }
     }
   },
 });
@@ -96,52 +122,170 @@ async function regenerateOrderNo(orderDate: string) {
 const handleUpdateLines = (
   lines: SalesPurchaseInboundApi.PurchaseInboundLine[],
 ) => {
-  if (formData.value) {
-    formData.value.lines = lines;
-  } else {
-    formData.value = { lines } as SalesPurchaseInboundApi.PurchaseInbound;
-  }
-  const totalAmount = lines.reduce(
+  lineRows.value = [...lines];
+  formData.value = formData.value
+    ? {
+        ...formData.value,
+        lines: lineRows.value,
+      }
+    : ({
+        lines: lineRows.value,
+      } as SalesPurchaseInboundApi.PurchaseInbound);
+  const totalAmount = lineRows.value.reduce(
     (s, l) => s + (l.quantity || 0) * (l.unitPrice || 0),
     0,
   );
-  formApi.setValues({ lines, totalAmount });
-};
-
-async function reloadSourceDeliveryOptions(values: Record<string, any>) {
-  sourceDeliveryOptions.value = [];
-  if (!values.supplierId || Number(values.sourceType) !== 2) {
-    formApi.updateSchema([
-      {
-        fieldName: 'sourceSaleDeliveryId',
-        componentProps: { options: [] },
-      },
-    ]);
-    return;
-  }
-  const list = await getAvailableSalesDeliveriesBySupplier(
-    Number(values.supplierId),
+  const shouldClearSource = Boolean(
+    sourceType.value === 2 &&
+      importedSourceSalesDeliveryId.value &&
+      !hasImportedLines(lineRows.value),
   );
-  sourceDeliveryOptions.value = (list ?? []).map((item) => ({
-    label: `${item.orderNumber || '-'} | ${item.orderDate || '-'} | ${item.customerName || '-'}`,
-    value: Number(item.id),
-  }));
-  formApi.updateSchema([
-    {
-      fieldName: 'sourceSaleDeliveryId',
-      componentProps: { options: sourceDeliveryOptions.value },
-    },
-  ]);
-  const current = Number(
-    values.sourceSaleDeliveryId || values.saleDeliveryId || 0,
-  );
-  if (
-    current > 0 &&
-    !sourceDeliveryOptions.value.some((item) => item.value === current)
-  ) {
-    formApi.setValues({
+  if (shouldClearSource) {
+    importedSourceSalesDeliveryId.value = undefined;
+    sourceSalesDeliverySummary.value = undefined;
+    sourceType.value = 1;
+    formData.value = {
+      ...formData.value,
+      sourceType: 1,
       sourceSaleDeliveryId: undefined,
       saleDeliveryId: undefined,
+    } as SalesPurchaseInboundApi.PurchaseInbound;
+  }
+  formApi.setValues({ lines: lineRows.value, totalAmount });
+};
+
+function hasImportedLines(lines = lineRows.value) {
+  return lines.some((line) => line.sourceSaleDeliveryLineId);
+}
+
+async function waitItemFormReady() {
+  for (let i = 0; i < 5; i++) {
+    const itemFormInstance = Array.isArray(itemFormRef.value)
+      ? itemFormRef.value[0]
+      : itemFormRef.value;
+    if (itemFormInstance) {
+      return itemFormInstance;
+    }
+    await nextTick();
+  }
+  return undefined;
+}
+
+function toInboundLines(
+  sourceLines: SalesPurchaseInboundApi.SourceSalesDeliveryLine[],
+) {
+  return (sourceLines ?? []).map((line, index) => ({
+    seq: index + 1,
+    sourceLineId: line.sourceSaleDeliveryLineId,
+    sourceSaleDeliveryLineId: line.sourceSaleDeliveryLineId,
+    sourceSaleDeliveryOrderNumber: line.sourceSaleDeliveryOrderNumber,
+    sourceSaleDeliveryOrderDate: line.sourceSaleDeliveryOrderDate,
+    productId: line.productId,
+    productName: line.productName ?? '',
+    modelId: line.modelId as number,
+    modelName: line.modelName,
+    batchNumber: line.batchNumber,
+    batchNo: line.batchNumber,
+    quantity: Number(line.availableQuantity ?? 0),
+    unitId: line.unitId,
+    unitName: line.unitName,
+    unit: line.unitName,
+    unitConversion: line.unitConversion ?? 1,
+    unitQuantity: Number(line.availableQuantity ?? 0),
+    baseQuantity: Number(line.availableQuantity ?? 0),
+    unitPrice: Number(line.unitPrice ?? 0),
+    productionDate: line.productionDate,
+    expiryDate: line.expiryDate,
+    registrationId: line.registrationId,
+    registrationNo: line.regNumber,
+    registrationExpiryDate: line.regExpiryDate,
+    availableQuantity: line.availableQuantity,
+    qtyMatch: line.qtyMatch ?? true,
+    packagingMatch: line.packagingMatch ?? true,
+    expiryMatch: line.expiryMatch ?? true,
+    transportMatch: line.transportMatch ?? true,
+    quantityMatchDesc: line.quantityMatchDesc,
+    packageMatchDesc: line.packageMatchDesc,
+    validityMatchDesc: line.validityMatchDesc,
+    transportMatchDesc: line.transportMatchDesc,
+    factoryInspectionReport: line.factoryInspectionReport,
+    customsDeclaration: line.customsDeclaration,
+    commodityInspectionReport: line.commodityInspectionReport,
+    disinfectionCertificate: line.disinfectionCertificate,
+  })) as SalesPurchaseInboundApi.PurchaseInboundLine[];
+}
+
+async function handleSourceSalesDeliveryConfirm(
+  company: SalesPurchaseInboundApi.SourceSalesDeliveryCompany,
+  order: SalesPurchaseInboundApi.SourceSalesDelivery,
+  sourceLines: SalesPurchaseInboundApi.SourceSalesDeliveryLine[],
+) {
+  if (!company.companyId || !order.id) {
+    return;
+  }
+  importedSourceSalesDeliveryId.value = Number(order.id);
+  sourceSalesDeliverySummary.value = {
+    ...order,
+    customerId: company.companyId,
+    customerName: company.companyName ?? order.customerName,
+  };
+  sourceType.value = 2;
+  const lines = toInboundLines(sourceLines);
+  formData.value = {
+    ...(formData.value ?? ({} as SalesPurchaseInboundApi.PurchaseInbound)),
+    sourceType: 2,
+    supplierId: company.companyId,
+    supplierName: company.companyName,
+    sourceSaleDeliveryId: Number(order.id),
+    saleDeliveryId: Number(order.id),
+    lines,
+  };
+  currentSupplierId.value = company.companyId;
+  lineRows.value = [...lines];
+  initializingForm.value = true;
+  try {
+    await formApi.setValues({
+      sourceType: 2,
+      supplierId: company.companyId,
+      sourceSaleDeliveryId: Number(order.id),
+      saleDeliveryId: Number(order.id),
+      lines,
+      totalAmount: lines.reduce(
+        (sum, line) =>
+          sum + Number(line.quantity || 0) * Number(line.unitPrice || 0),
+        0,
+      ),
+    });
+  } finally {
+    initializingForm.value = false;
+  }
+  await nextTick();
+  const itemFormInstance = await waitItemFormReady();
+  const importedLines = await itemFormInstance?.importSourceLines(lines);
+  handleUpdateLines(importedLines ?? lines);
+}
+
+async function clearSourceSalesDelivery(updateForm = true) {
+  importedSourceSalesDeliveryId.value = undefined;
+  sourceSalesDeliverySummary.value = undefined;
+  sourceType.value = 1;
+  formData.value = {
+    ...(formData.value ?? ({} as SalesPurchaseInboundApi.PurchaseInbound)),
+    sourceType: 1,
+    sourceSaleDeliveryId: undefined,
+    saleDeliveryId: undefined,
+    lines: [],
+  };
+  lineRows.value = [];
+  if (updateForm) {
+    handleUpdateLines([]);
+    const itemFormInstance = await waitItemFormReady();
+    await itemFormInstance?.importSourceLines([]);
+    formApi.setValues({
+      sourceType: 1,
+      sourceSaleDeliveryId: undefined,
+      saleDeliveryId: undefined,
+      totalAmount: 0,
     });
   }
 }
@@ -164,13 +308,31 @@ const [Modal, modalApi] = useVbenModal({
     modalApi.lock();
     const data =
       (await formApi.getValues()) as SalesPurchaseInboundApi.PurchaseInbound;
-    data.sourceType = Number(data.sourceType || 1);
+    data.sourceType = importedSourceSalesDeliveryId.value ? 2 : 1;
+    const lines = formData.value?.lines ?? [];
     if (data.sourceType === 2) {
-      data.sourceSaleDeliveryId =
-        data.sourceSaleDeliveryId ?? data.saleDeliveryId;
-      data.saleDeliveryId = data.sourceSaleDeliveryId;
-      if (!data.sourceSaleDeliveryId) {
+      const sourceSaleDeliveryId =
+        importedSourceSalesDeliveryId.value ??
+        data.sourceSaleDeliveryId ??
+        data.saleDeliveryId;
+      if (!sourceSaleDeliveryId) {
         message.warning('请选择来源销货单');
+        modalApi.unlock();
+        return;
+      }
+      data.sourceSaleDeliveryId = sourceSaleDeliveryId;
+      data.saleDeliveryId = sourceSaleDeliveryId;
+      if (
+        (formData.value?.lines ?? []).some(
+          (line) => !line.sourceSaleDeliveryLineId,
+        )
+      ) {
+        message.warning('合作单位销货单入库明细必须来自可入库销货行');
+        modalApi.unlock();
+        return;
+      }
+      if (lines.length === 0) {
+        message.warning('请选择来源销货单明细行');
         modalApi.unlock();
         return;
       }
@@ -178,7 +340,7 @@ const [Modal, modalApi] = useVbenModal({
       data.sourceSaleDeliveryId = undefined;
       data.saleDeliveryId = undefined;
     }
-    data.lines = formData.value?.lines ?? [];
+    data.lines = lines;
     try {
       await (formType.value === 'create'
         ? createPurchaseInbound(data)
@@ -193,6 +355,10 @@ const [Modal, modalApi] = useVbenModal({
   async onOpenChange(isOpen: boolean) {
     if (!isOpen) {
       formData.value = undefined;
+      lineRows.value = [];
+      currentSupplierId.value = undefined;
+      importedSourceSalesDeliveryId.value = undefined;
+      sourceSalesDeliverySummary.value = undefined;
       return;
     }
     const data = modalApi.getData<{ id?: number; type: string }>();
@@ -200,22 +366,48 @@ const [Modal, modalApi] = useVbenModal({
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       const today = getCurrentOrderDate();
+      lineRows.value = [];
+      currentSupplierId.value = undefined;
+      initializingForm.value = true;
       await formApi.setValues({ orderDate: today, sourceType: 1 });
+      initializingForm.value = false;
+      sourceType.value = 1;
       await regenerateOrderNo(today);
-      await reloadSourceDeliveryOptions({
-        sourceType: 1,
-      });
       return;
     }
     modalApi.lock();
     try {
       formData.value = await getPurchaseInbound(data.id);
+      lineRows.value = [...(formData.value?.lines ?? [])];
+      currentSupplierId.value = formData.value?.supplierId;
       if (formData.value && !formData.value.sourceType) {
         formData.value.sourceType = 1;
       }
+      sourceType.value = Number(formData.value?.sourceType || 1);
+      importedSourceSalesDeliveryId.value =
+        formData.value?.sourceSaleDeliveryId ?? formData.value?.saleDeliveryId;
+      if (importedSourceSalesDeliveryId.value) {
+        sourceSalesDeliverySummary.value = {
+          id: importedSourceSalesDeliveryId.value,
+          orderNumber:
+            formData.value?.lines?.find(
+              (line) => line.sourceSaleDeliveryOrderNumber,
+            )?.sourceSaleDeliveryOrderNumber ??
+            String(importedSourceSalesDeliveryId.value),
+          orderDate: formData.value?.lines?.find(
+            (line) => line.sourceSaleDeliveryOrderDate,
+          )?.sourceSaleDeliveryOrderDate,
+          customerId: formData.value?.supplierId,
+          customerName: formData.value?.supplierName,
+        };
+      }
+      initializingForm.value = true;
       await formApi.setValues(formData.value);
-      await reloadSourceDeliveryOptions(formData.value as Record<string, any>);
+      const itemFormInstance = await waitItemFormReady();
+      await itemFormInstance?.importSourceLines(lineRows.value);
+      initializingForm.value = false;
     } finally {
+      initializingForm.value = false;
       modalApi.unlock();
     }
   },
@@ -228,15 +420,54 @@ const [Modal, modalApi] = useVbenModal({
     class="w-full"
     :show-confirm-button="formType !== 'detail'"
   >
+    <div class="mx-3 mb-3 rounded border border-slate-200 bg-slate-50 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-sm font-medium text-slate-800">来源销货单</div>
+          <div
+            v-if="sourceSalesDeliverySummary"
+            class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-slate-600"
+          >
+            <span>{{ sourceSalesDeliverySummary.orderNumber || '-' }}</span>
+            <span class="text-slate-300">|</span>
+            <span>{{ sourceSalesDeliverySummary.customerName || '-' }}</span>
+            <span class="text-slate-300">|</span>
+            <span>{{ sourceSalesDeliverySummary.orderDate || '-' }}</span>
+          </div>
+          <div v-else class="mt-1 text-sm text-slate-400">未选择来源销货单</div>
+        </div>
+        <div v-if="formType !== 'detail'" class="flex shrink-0 flex-wrap gap-2">
+          <Button type="primary" @click="sourcePickerOpen = true">
+            {{
+              importedSourceSalesDeliveryId ? '重新选择销货单' : '选择销货单'
+            }}
+          </Button>
+          <Button
+            v-if="importedSourceSalesDeliveryId"
+            danger
+            @click="clearSourceSalesDelivery(true)"
+          >
+            清空销货单
+          </Button>
+        </div>
+      </div>
+    </div>
     <Form class="mx-3">
       <template #lines>
         <PurchaseInboundItemForm
           ref="itemFormRef"
-          :lines="formData?.lines ?? []"
+          :lines="lineRows"
           :disabled="formType === 'detail'"
+          :supplier-id="currentSupplierId"
+          :source-locked="hasSourceSalesDelivery"
           @update:lines="handleUpdateLines"
         />
       </template>
     </Form>
+    <SourceSalesDeliveryPicker
+      v-model:open="sourcePickerOpen"
+      :current-inbound-id="formData?.id"
+      @confirm="handleSourceSalesDeliveryConfirm"
+    />
   </Modal>
 </template>

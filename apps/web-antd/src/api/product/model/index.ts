@@ -6,6 +6,7 @@ export namespace ProductModelApi {
   export interface ProductModel {
     id?: number;
     productId: number;
+    productName?: string;
     modelName: string;
     modelCode: string;
     modelSpec?: string;

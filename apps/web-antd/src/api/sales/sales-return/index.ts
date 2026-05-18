@@ -23,6 +23,8 @@ export namespace SalesSalesReturnApi {
     baseQuantity?: number;
     unitPrice: number;
     totalPrice: number;
+    registrationId?: number;
+    availableQuantity?: number;
     remark?: string;
     seq?: number;
   }
@@ -38,6 +40,7 @@ export namespace SalesSalesReturnApi {
     remark?: string;
     status: number;
     totalAmount: number;
+    sourceSaleDeliveryId?: number;
     lines: SalesReturnLine[];
   }
 
@@ -134,11 +137,14 @@ export function createSalesReturn(data: SalesSalesReturnApi.SalesReturn) {
   const payload = toRequest(data) as Record<string, any>;
   delete payload.orderNumber;
   delete payload.orderNo;
+  delete payload.sourceSaleDeliveryId;
   return requestClient.post('/sales/sales-return/create', payload);
 }
 
 export function updateSalesReturn(data: SalesSalesReturnApi.SalesReturn) {
-  return requestClient.put('/sales/sales-return/update', toRequest(data));
+  const payload = toRequest(data) as Record<string, any>;
+  delete payload.sourceSaleDeliveryId;
+  return requestClient.put('/sales/sales-return/update', payload);
 }
 
 export function deleteSalesReturn(id: number) {

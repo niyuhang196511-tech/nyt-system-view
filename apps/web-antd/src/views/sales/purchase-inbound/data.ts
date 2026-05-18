@@ -103,6 +103,12 @@ export function useFormSchema(): VbenFormSchema[] {
         class: 'w-full',
       },
       rules: 'required',
+      dependencies: {
+        triggerFields: ['sourceSaleDeliveryId', 'saleDeliveryId'],
+        disabled: (formModel) => {
+          return !!(formModel.sourceSaleDeliveryId || formModel.saleDeliveryId);
+        },
+      },
     },
     {
       fieldName: 'supplierId',
@@ -119,39 +125,28 @@ export function useFormSchema(): VbenFormSchema[] {
         },
       },
       rules: 'required',
-    },
-    {
-      fieldName: 'sourceType',
-      label: '入库来源',
-      component: 'Select',
-      defaultValue: 1,
-      componentProps: {
-        options: [
-          { label: '供应商手工录入', value: 1 },
-          { label: '合作单位销货单', value: 2 },
-        ],
-        placeholder: '请选择入库来源',
-        class: 'w-full',
+      dependencies: {
+        triggerFields: ['sourceSaleDeliveryId', 'saleDeliveryId'],
+        disabled: (formModel) => {
+          return !!(formModel.sourceSaleDeliveryId || formModel.saleDeliveryId);
+        },
       },
-      rules: 'required',
     },
     {
       fieldName: 'sourceSaleDeliveryId',
-      label: '来源销货单',
-      component: 'Select',
-      componentProps: {
-        options: [],
-        placeholder: '请选择来源销货单',
-        class: 'w-full',
-        showSearch: true,
-        allowClear: true,
-      },
-      dependencies: {
-        triggerFields: ['sourceType'],
-        show(values) {
-          return Number(values.sourceType) === 2;
-        },
-      },
+      component: 'Input',
+      dependencies: { triggerFields: [''], show: () => false },
+    },
+    {
+      fieldName: 'saleDeliveryId',
+      component: 'Input',
+      dependencies: { triggerFields: [''], show: () => false },
+    },
+    {
+      fieldName: 'sourceType',
+      component: 'Input',
+      defaultValue: 1,
+      dependencies: { triggerFields: [''], show: () => false },
     },
     {
       fieldName: 'remark',
@@ -162,6 +157,12 @@ export function useFormSchema(): VbenFormSchema[] {
         autoSize: { minRows: 2, maxRows: 4 },
       },
       formItemClass: 'md:col-span-3',
+      dependencies: {
+        triggerFields: ['sourceSaleDeliveryId', 'saleDeliveryId'],
+        disabled: (formModel) => {
+          return !!(formModel.sourceSaleDeliveryId || formModel.saleDeliveryId);
+        },
+      },
     },
     {
       fieldName: 'lines',
@@ -185,6 +186,12 @@ export function useFormSchema(): VbenFormSchema[] {
 export function useFormItemColumns(): VxeTableGridOptions['columns'] {
   return centerColumns([
     { type: 'seq', title: '序号', width: 50, fixed: 'left' },
+    {
+      field: 'sourceSaleDeliveryOrderNumber',
+      title: '来源销货单',
+      width: 180,
+      formatter: ({ cellValue }) => cellValue || '-',
+    },
     {
       field: 'productName',
       title: '产品名称',

@@ -238,6 +238,9 @@ function validate() {
     if (!item.quantity || item.quantity <= 0) {
       throw new Error(`第 ${i + 1} 行：数量必须大于0`);
     }
+    if (item.availableQuantity && item.quantity > item.availableQuantity) {
+      throw new Error(`第 ${i + 1} 行：数量不能超过可开票数量`);
+    }
     if (!item.unitId) {
       throw new Error(`第 ${i + 1} 行：单位不能为空`);
     }
@@ -273,7 +276,7 @@ onMounted(async () => {
 
     <template #modelId="{ row }">
       <Select
-        v-if="!disabled"
+        v-if="!disabled && !row.deliveryLineId"
         v-model:value="row.modelId"
         :options="row.modelOptions ?? globalModelOptions"
         :field-names="{ label: 'name', value: 'id' }"
@@ -294,6 +297,7 @@ onMounted(async () => {
         v-if="!disabled"
         v-model:value="row.quantity"
         :min="1"
+        :max="row.availableQuantity || undefined"
         :precision="0"
         class="w-full"
         @change="calcTotalPrice(row)"

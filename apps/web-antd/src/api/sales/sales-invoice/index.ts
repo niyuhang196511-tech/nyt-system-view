@@ -23,6 +23,7 @@ export namespace SalesSalesInvoiceApi {
     totalPrice: number;
     registrationId?: number;
     deliveryOrderId?: number;
+    availableQuantity?: number;
     seq?: number;
   }
 
@@ -39,6 +40,7 @@ export namespace SalesSalesInvoiceApi {
     status: number;
     totalAmount: number;
     sourceSalesDeliveryIds?: number[];
+    sourceSaleDeliveryId?: number;
     deliveryOrderIds?: number[];
     lines: SalesInvoiceLine[];
   }
@@ -136,11 +138,14 @@ export function createSalesInvoice(data: SalesSalesInvoiceApi.SalesInvoice) {
   const payload = toRequest(data) as Record<string, any>;
   delete payload.orderNumber;
   delete payload.orderNo;
+  delete payload.sourceSaleDeliveryId;
   return requestClient.post('/sales/invoice/create', payload);
 }
 
 export function updateSalesInvoice(data: SalesSalesInvoiceApi.SalesInvoice) {
-  return requestClient.put('/sales/invoice/update', toRequest(data));
+  const payload = toRequest(data) as Record<string, any>;
+  delete payload.sourceSaleDeliveryId;
+  return requestClient.put('/sales/invoice/update', payload);
 }
 
 export function deleteSalesInvoice(id: number) {

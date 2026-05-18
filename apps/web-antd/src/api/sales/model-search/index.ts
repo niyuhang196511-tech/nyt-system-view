@@ -4,6 +4,7 @@ import {
   searchProductModelList,
 } from '#/api/product/model';
 import { getProductSimpleList } from '#/api/product/product';
+import { checkPurchaseInboundModelScope } from '#/api/sales/purchase-inbound';
 import {
   checkPurchaseOrderModelScope,
   fetchPurchaseOrderLatestPrice,
@@ -260,6 +261,13 @@ export function ensurePurchaseOrderModelScope(
   modelId: number,
 ) {
   return checkPurchaseOrderModelScope(supplierId, modelId);
+}
+
+/**
+ * 校验采购入库当前公司是否具备型号经营范围。
+ */
+export function ensurePurchaseInboundModelScope(modelId: number) {
+  return checkPurchaseInboundModelScope(modelId);
 }
 
 /**

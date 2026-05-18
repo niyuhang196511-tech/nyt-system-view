@@ -14,6 +14,8 @@ import {
   getSalesReturn,
   updateSalesReturn,
 } from '#/api/sales/sales-return';
+import { getAvailableSourceLines } from '#/api/sales/sales-invoice';
+import { getAvailableSalesDeliveriesBySupplier } from '#/api/sales/purchase-inbound';
 import { $t } from '#/locales';
 
 import {
@@ -57,6 +59,12 @@ const [Form, formApi] = useVbenForm({
     ) {
       await regenerateOrderNo(values.orderDate);
     }
+    if (changedFields.includes('customerId')) {
+      await reloadSourceDeliveryOptions(values as Record<string, any>);
+    }
+    if (changedFields.includes('sourceSaleDeliveryId')) {
+      await importSourceLines(values as Record<string, any>);
+    }
   },
 });
 
@@ -90,6 +98,62 @@ const handleUpdateLines = (lines: SalesSalesReturnApi.SalesReturnLine[]) => {
   const totalAmount = lines.reduce((s, l) => s + (l.totalPrice || 0), 0);
   formApi.setValues({ lines, totalAmount });
 };
+
+async function reloadSourceDeliveryOptions(values: Record<string, any>) {
+  if (!values.customerId) {
+    formApi.updateSchema([{ fieldName: 'sourceSaleDeliveryId', componentProps: { options: [] } }]);
+    return;
+  }
+  const list = await getAvailableSalesDeliveriesBySupplier(Number(values.customerId));
+  formApi.updateSchema([
+    {
+      fieldName: 'sourceSaleDeliveryId',
+      componentProps: {
+        options: (list ?? []).map((item) => ({
+          label: `${item.orderNumber || '-'} | ${item.orderDate || '-'}`,
+          value: Number(item.id),
+        })),
+      },
+    },
+  ]);
+}
+
+async function importSourceLines(values: Record<string, any>) {
+  const sourceSaleDeliveryId = Number(values.sourceSaleDeliveryId || 0);
+  if (!sourceSaleDeliveryId) {
+    return;
+  }
+  const lines = (await getAvailableSourceLines(
+    'SALES_DELIVERY',
+    sourceSaleDeliveryId,
+  )) as any[];
+  const imported = (lines ?? []).map((line, index) => ({
+    seq: index + 1,
+    sourceLineId: line.id,
+    deliveryLineId: line.id,
+    productId: line.productId,
+    productName: line.productName ?? '',
+    modelId: line.modelId,
+    modelName: line.modelName,
+    batchNumber: line.batchNumber,
+    batchNo: line.batchNumber,
+    quantity: Number(line.availableQuantity ?? line.quantity ?? 0),
+    returnQuantity: Number(line.availableQuantity ?? line.quantity ?? 0),
+    availableQuantity: Number(line.availableQuantity ?? line.quantity ?? 0),
+    unitId: line.unitId,
+    unitName: line.unitName,
+    unit: line.unitName,
+    unitConversion: line.unitConversion ?? 1,
+    unitQuantity: Number(line.availableQuantity ?? line.quantity ?? 0),
+    baseQuantity: Number(line.availableQuantity ?? line.quantity ?? 0),
+    unitPrice: Number(line.unitPrice ?? 0),
+    totalPrice:
+      Number(line.availableQuantity ?? line.quantity ?? 0) *
+      Number(line.unitPrice ?? 0),
+    registrationId: line.registrationId,
+  })) as SalesSalesReturnApi.SalesReturnLine[];
+  handleUpdateLines(imported);
+}
 
 /** 创建或更新销售退货 */
 const [Modal, modalApi] = useVbenModal({
@@ -139,6 +203,7 @@ const [Modal, modalApi] = useVbenModal({
     try {
       formData.value = await getSalesReturn(data.id);
       await formApi.setValues(formData.value);
+      await reloadSourceDeliveryOptions(formData.value as Record<string, any>);
     } finally {
       modalApi.unlock();
     }

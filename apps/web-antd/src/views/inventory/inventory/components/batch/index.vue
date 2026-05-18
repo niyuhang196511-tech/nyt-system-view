@@ -46,7 +46,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
           if (!props.modelId) {
             return [];
           }
-          return await getInventoryListByModel(props.modelId);
+          return await getInventoryListByModel(props.modelId, true);
         },
       },
     },

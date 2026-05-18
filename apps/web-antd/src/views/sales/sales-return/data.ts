@@ -109,6 +109,18 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
+      fieldName: 'sourceSaleDeliveryId',
+      label: '来源销货单',
+      component: 'Select',
+      componentProps: {
+        options: [],
+        placeholder: '请选择来源销货单',
+        class: 'w-full',
+        showSearch: true,
+        allowClear: true,
+      },
+    },
+    {
       fieldName: 'customerId',
       label: '客户',
       component: 'ApiSelect',
