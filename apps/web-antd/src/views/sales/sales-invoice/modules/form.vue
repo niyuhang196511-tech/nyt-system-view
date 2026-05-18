@@ -169,6 +169,33 @@ function openSourcePicker() {
   sourcePickerOpen.value = true;
 }
 
+function buildSourceDeliverySummaryFromLines(
+  invoice?: SalesSalesInvoiceApi.SalesInvoice,
+) {
+  const map = new Map<number, SalesSalesInvoiceApi.AvailableDeliveryOrder>();
+  for (const line of invoice?.lines ?? []) {
+    const deliveryId = line.deliveryId ?? line.deliveryOrderId;
+    if (!deliveryId || map.has(deliveryId)) {
+      continue;
+    }
+    map.set(deliveryId, {
+      deliveryId,
+      deliveryOrderNumber: line.deliveryOrderNumber,
+      deliveryOrderDate: line.deliveryOrderDate,
+      customerId: invoice?.customerId,
+      customerName: invoice?.customerName,
+      lines: [],
+    });
+  }
+  return [...map.values()];
+}
+
+function formatSourceDeliveryNumber(
+  order: SalesSalesInvoiceApi.AvailableDeliveryOrder,
+) {
+  return order.deliveryOrderNumber || `销货单#${order.deliveryId}`;
+}
+
 async function clearSourceDelivery() {
   sourceDeliverySummary.value = [];
   formData.value = {
@@ -189,17 +216,8 @@ async function clearSourceDelivery() {
 
 async function loadDetail(id: number) {
   formData.value = await getSalesInvoice(id);
-  sourceDeliverySummary.value = (
-    formData.value.sourceSalesDeliveryIds ?? []
-  ).map(
-    (deliveryId) =>
-      ({
-        deliveryId,
-        deliveryOrderNumber: String(deliveryId),
-        customerId: formData.value?.customerId,
-        customerName: formData.value?.customerName,
-        lines: [],
-      }) as SalesSalesInvoiceApi.AvailableDeliveryOrder,
+  sourceDeliverySummary.value = buildSourceDeliverySummaryFromLines(
+    formData.value,
   );
   await formApi.setValues(formData.value);
   if (formType.value === 'detail') {
@@ -314,7 +332,7 @@ const [Modal, modalApi] = useVbenModal({
             <span>
               {{
                 sourceDeliverySummary
-                  .map((order) => order.deliveryOrderNumber || order.deliveryId)
+                  .map((order) => formatSourceDeliveryNumber(order))
                   .join('、')
               }}
             </span>
