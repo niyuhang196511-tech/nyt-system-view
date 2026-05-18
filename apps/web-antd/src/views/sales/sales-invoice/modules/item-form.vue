@@ -1,110 +1,78 @@
 <script lang="ts" setup>
 import type { SalesSalesInvoiceApi } from '#/api/sales/sales-invoice';
 
-import { nextTick, onMounted, ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 
-import { InputNumber, Select } from 'ant-design-vue';
+import { Input, InputNumber } from 'ant-design-vue';
 
 import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
-import { requestClient } from '#/api/request';
+import { voidSalesInvoiceLine } from '#/api/sales/sales-invoice';
 
-import {
-  fetchProductsSimpleList,
-  searchModelsByKeyword,
-} from '../../composables/useModelSearch';
 import { useFormItemColumns } from '../data';
 
-interface SiteProduct {
-  id: number;
-  name: string;
-}
-
-interface SiteProductModel {
-  id: number;
-  name: string;
-  productId: number;
-}
-
-interface ProductModelUnit {
-  id: number;
-  unitName: string;
-  conversionQuantity: number;
-  isDefault?: boolean | number;
-}
-
 type LineRow = SalesSalesInvoiceApi.SalesInvoiceLine & {
-  modelOptions?: SiteProductModel[];
-  productId?: number;
+  deliveryId?: number;
+  deliveryOrderNumber?: string;
   seq?: number;
   unit?: string;
-  unitOptions?: ProductModelUnit[];
 };
 
 interface Props {
-  lines?: SalesSalesInvoiceApi.SalesInvoiceLine[];
   disabled?: boolean;
+  invoiceStatus?: number;
+  lines?: SalesSalesInvoiceApi.SalesInvoiceLine[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  lines: () => [],
   disabled: false,
+  invoiceStatus: undefined,
+  lines: () => [],
 });
 
-const emit = defineEmits(['update:lines']);
+const emit = defineEmits(['lineVoided', 'update:lines']);
 
 const tableData = ref<LineRow[]>([]);
-const productOptions = ref<SiteProduct[]>([]);
-const modelSearchLoading = ref(false);
-const globalModelOptions = ref<SiteProductModel[]>([]);
 
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
-    columns: useFormItemColumns(),
+    autoResize: true,
+    border: true,
     columnConfig: { resizable: true },
+    columns: useFormItemColumns(),
     customConfig: {
       storage: true,
       storageKey: 'sales-sales-invoice-item-columns',
     },
     data: tableData.value,
     minHeight: 200,
-    autoResize: true,
-    border: true,
-    rowConfig: {
-      keyField: 'seq',
-      isHover: true,
-    },
     pagerConfig: { enabled: false },
+    rowConfig: {
+      isHover: true,
+      keyField: 'seq',
+    },
     toolbarConfig: { enabled: false },
   },
 });
 
-/** 监听外部传入的明细数据 */
 watch(
   () => props.lines,
   async (lines) => {
-    if (!lines) return;
-    tableData.value = (lines as LineRow[]).map((line, index) => {
+    tableData.value = (lines ?? []).map((line, index) => {
       const quantity = Number(
-        line.unitQuantity ?? line.quantity ?? line.invoiceQuantity ?? 1,
+        line.invoiceQuantity ?? line.baseQuantity ?? line.quantity ?? 1,
       );
-      const unitConversion = Number(line.unitConversion ?? 1);
       return {
         ...line,
-        seq: line.seq ?? index + 1,
+        baseQuantity: Number(line.baseQuantity ?? quantity),
+        invoiceQuantity: quantity,
         quantity,
-        invoiceQuantity: Number(
-          line.invoiceQuantity ??
-            line.baseQuantity ??
-            quantity * unitConversion,
-        ),
-        unit: line.unit ?? line.unitName,
-        unitName: line.unitName ?? line.unit,
-        unitConversion,
-        unitQuantity: quantity,
-        baseQuantity: Number(line.baseQuantity ?? quantity * unitConversion),
+        seq: line.seq ?? index + 1,
         totalPrice: Number(
           line.totalPrice ?? quantity * Number(line.unitPrice ?? 0),
         ),
+        unit: line.unit ?? line.unitName,
+        unitName: line.unitName ?? line.unit,
+        unitQuantity: Number(line.unitQuantity ?? quantity),
       } as LineRow;
     });
     await nextTick();
@@ -113,133 +81,51 @@ watch(
   { immediate: true },
 );
 
-/** 计算总价并通知父组件 */
+function emitRows() {
+  emit('update:lines', [...tableData.value]);
+}
+
 function calcTotalPrice(row: LineRow) {
-  const unitConversion = Number(row.unitConversion ?? 1);
-  row.unitQuantity = Number(row.quantity || 0);
-  row.baseQuantity = Number((row.quantity || 0) * unitConversion);
-  row.invoiceQuantity = row.baseQuantity;
-  row.totalPrice = (row.quantity || 0) * (row.unitPrice || 0);
+  const quantity = Number(row.invoiceQuantity || 0);
+  row.quantity = quantity;
+  row.unitQuantity = quantity;
+  row.baseQuantity = quantity;
+  row.totalPrice = quantity * Number(row.unitPrice || 0);
   const idx = tableData.value.findIndex((r) => r.seq === row.seq);
   if (idx !== -1) {
     tableData.value[idx] = { ...row };
   }
-  emit('update:lines', [...tableData.value]);
+  emitRows();
 }
 
-/** 处理型号变更 */
-async function handleModelChange(
-  modelId: number | string | undefined,
-  row: LineRow,
-) {
-  const normalizedId = Number(modelId);
-  row.modelId = Number.isNaN(normalizedId) ? (undefined as any) : normalizedId;
-  const model = (row.modelOptions ?? []).find((m) => m.id === row.modelId);
-  row.modelName = model?.name ?? '';
-  if (model?.productId) {
-    row.productId = model.productId;
-    const product = productOptions.value.find(
-      (item) => item.id === model.productId,
-    );
-    row.productName = product?.name ?? row.productName;
-  }
-  if (!row.modelId) {
-    row.unitOptions = [];
-    row.unitId = undefined;
-    row.unitName = undefined;
-    row.unit = undefined;
-    row.unitConversion = 1;
-    calcTotalPrice(row);
-    return;
-  }
-  try {
-    row.unitOptions = await requestClient.get<ProductModelUnit[]>(
-      `/product/model/unit/list?modelId=${row.modelId}`,
-    );
-  } catch {
-    row.unitOptions = [];
-  }
-  const defaultUnit =
-    row.unitOptions.find((u) => u.isDefault === true || u.isDefault === 1) ??
-    row.unitOptions[0];
-  if (defaultUnit) {
-    row.unitId = defaultUnit.id;
-    row.unitName = defaultUnit.unitName;
-    row.unit = defaultUnit.unitName;
-    row.unitConversion = Number(defaultUnit.conversionQuantity || 1);
-  } else {
-    row.unitId = undefined;
-    row.unitName = undefined;
-    row.unit = undefined;
-    row.unitConversion = 1;
-  }
-  calcTotalPrice(row);
-}
-
-async function handleModelSearch(keyword: string, row: LineRow) {
-  if (!keyword) return;
-  modelSearchLoading.value = true;
-  try {
-    const options = await searchModelsByKeyword(keyword);
-    globalModelOptions.value = options ?? [];
-    row.modelOptions = options ?? [];
-  } finally {
-    modelSearchLoading.value = false;
-  }
-}
-
-function handleUnitChange(unitId: number | string | undefined, row: LineRow) {
-  const normalizedId = Number(unitId);
-  row.unitId = Number.isNaN(normalizedId) ? undefined : normalizedId;
-  const unit = (row.unitOptions ?? []).find((u) => u.id === row.unitId);
-  row.unitName = unit?.unitName;
-  row.unit = unit?.unitName;
-  row.unitConversion = Number(unit?.conversionQuantity || 1);
-  calcTotalPrice(row);
-}
-
-/** 添加明细行 */
-function handleAdd() {
-  const seq =
-    tableData.value.length > 0
-      ? Math.max(...tableData.value.map((r) => r.seq ?? 0)) + 1
-      : 1;
-  tableData.value.push({
-    seq,
-    productName: '',
-    modelId: undefined as any,
-    quantity: 1,
-    invoiceQuantity: 1,
-    unitId: undefined,
-    unitName: undefined,
-    unit: '',
-    unitConversion: 1,
-    unitQuantity: 1,
-    baseQuantity: 1,
-    unitPrice: 0,
-    totalPrice: 0,
-  });
-  emit('update:lines', [...tableData.value]);
-}
-
-/** 删除明细行 */
 function handleDelete(row: LineRow) {
   tableData.value = tableData.value.filter((r) => r.seq !== row.seq);
-  emit('update:lines', [...tableData.value]);
+  emitRows();
 }
 
-/** 表单校验 */
+async function handleVoidLine(row: LineRow) {
+  if (!row.id) return;
+  await voidSalesInvoiceLine(row.id);
+  emit('lineVoided');
+}
+
 function validate() {
   for (let i = 0; i < tableData.value.length; i++) {
     const item = tableData.value[i] as LineRow;
+    if (!item.deliveryLineId) {
+      throw new Error(`第 ${i + 1} 行：请选择来源销货单明细`);
+    }
     if (!item.modelId) {
       throw new Error(`第 ${i + 1} 行：产品型号不能为空`);
     }
-    if (!item.quantity || item.quantity <= 0) {
-      throw new Error(`第 ${i + 1} 行：数量必须大于0`);
+    if (!item.invoiceQuantity || item.invoiceQuantity <= 0) {
+      throw new Error(`第 ${i + 1} 行：开票数量必须大于0`);
     }
-    if (item.availableQuantity && item.quantity > item.availableQuantity) {
-      throw new Error(`第 ${i + 1} 行：数量不能超过可开票数量`);
+    if (
+      item.availableQuantity &&
+      item.invoiceQuantity > item.availableQuantity
+    ) {
+      throw new Error(`第 ${i + 1} 行：开票数量不能超过可开票数量`);
     }
     if (!item.unitId) {
       throw new Error(`第 ${i + 1} 行：单位不能为空`);
@@ -255,99 +141,81 @@ function validate() {
 }
 
 defineExpose({ validate });
-
-onMounted(async () => {
-  try {
-    productOptions.value = await fetchProductsSimpleList();
-  } catch {
-    productOptions.value = [];
-  }
-  if (tableData.value.length === 0) {
-    handleAdd();
-  }
-});
 </script>
 
 <template>
   <Grid class="w-full">
+    <template #deliveryOrderNumber="{ row }">
+      <span>{{ row.deliveryOrderNumber || '-' }}</span>
+    </template>
+
     <template #productName="{ row }">
       <span>{{ row.productName || '-' }}</span>
     </template>
 
     <template #modelId="{ row }">
-      <Select
-        v-if="!disabled && !row.deliveryLineId"
-        v-model:value="row.modelId"
-        :options="row.modelOptions ?? globalModelOptions"
-        :field-names="{ label: 'name', value: 'id' }"
-        class="w-full"
-        placeholder="输入产品名称或型号搜索"
-        show-search
-        allow-clear
-        :filter-option="false"
-        :loading="modelSearchLoading"
-        @search="handleModelSearch($event, row)"
-        @change="handleModelChange($event, row)"
-      />
-      <span v-else>{{ row.modelName || '-' }}</span>
+      <span>{{ row.modelName || '-' }}</span>
     </template>
 
     <template #quantity="{ row }">
       <InputNumber
         v-if="!disabled"
-        v-model:value="row.quantity"
-        :min="1"
+        v-model:value="row.invoiceQuantity"
         :max="row.availableQuantity || undefined"
+        :min="1"
         :precision="0"
         class="w-full"
         @change="calcTotalPrice(row)"
       />
-      <span v-else>{{ row.quantity ?? '-' }}</span>
+      <span v-else>{{ row.invoiceQuantity ?? '-' }}</span>
     </template>
 
     <template #unit="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.unitId"
-        :options="
-          (row.unitOptions ?? []).map((u) => ({
-            label: `${u.unitName}${u.conversionQuantity ? ` (1=${u.conversionQuantity})` : ''}`,
-            value: u.id,
-          }))
-        "
-        class="w-full"
-        placeholder="请选择单位"
-        allow-clear
-        @change="handleUnitChange($event, row)"
-      />
-      <span v-else>{{ row.unitName || row.unit || '-' }}</span>
+      <span>{{ row.unitName || row.unit || '-' }}</span>
     </template>
 
     <template #unitPrice="{ row }">
-      <InputNumber
+      <span>{{ row.unitPrice ?? '-' }}</span>
+    </template>
+
+    <template #remark="{ row }">
+      <Input
         v-if="!disabled"
-        v-model:value="row.unitPrice"
-        :min="0"
-        :precision="2"
-        class="w-full"
-        @change="calcTotalPrice(row)"
+        v-model:value="row.remark"
+        allow-clear
+        placeholder="备注"
+        @change="emitRows"
       />
-      <span v-else>{{ row.unitPrice ?? '-' }}</span>
+      <span v-else>{{ row.remark || '-' }}</span>
     </template>
 
     <template #actions="{ row }">
       <TableAction
-        v-if="!disabled"
+        v-if="!disabled || (props.invoiceStatus === 1 && !row.isVoided)"
         :actions="[
-          {
-            label: '删除',
-            type: 'link',
-            danger: true,
-            popConfirm: {
-              title: '确认删除该行吗？',
-              confirm: handleDelete.bind(null, row),
-            },
-          },
+          ...(disabled
+            ? [
+                {
+                  label: '冲红',
+                  type: 'link',
+                  danger: true,
+                  popConfirm: {
+                    title: '确认冲红该行吗？',
+                    confirm: handleVoidLine.bind(null, row),
+                  },
+                },
+              ]
+            : [
+                {
+                  label: '删除',
+                  type: 'link',
+                  danger: true,
+                  popConfirm: {
+                    title: '确认删除该行吗？',
+                    confirm: handleDelete.bind(null, row),
+                  },
+                },
+              ]),
         ]"
       />
     </template>
@@ -363,11 +231,6 @@ onMounted(async () => {
           </span>
         </div>
       </div>
-      <TableAction
-        v-if="!disabled"
-        class="mt-2 flex justify-center"
-        :actions="[{ label: '添加明细', type: 'default', onClick: handleAdd }]"
-      />
     </template>
   </Grid>
 </template>

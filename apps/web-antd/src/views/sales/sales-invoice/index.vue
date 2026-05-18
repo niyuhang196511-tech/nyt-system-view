@@ -12,6 +12,7 @@ import {
   cancelApproveSalesInvoice,
   deleteSalesInvoice,
   getSalesInvoicePage,
+  voidSalesInvoice,
 } from '#/api/sales/sales-invoice';
 import { $t } from '#/locales';
 
@@ -44,7 +45,13 @@ function handleEdit(row: SalesSalesInvoiceApi.SalesInvoice) {
 
 /** 查看详情 */
 function handleDetail(row: SalesSalesInvoiceApi.SalesInvoice) {
-  formModalApi.setData({ type: 'detail', id: row.id }).open();
+  formModalApi
+    .setData({
+      type: 'detail',
+      id: row.id,
+      searchValues: gridApi.formApi.getValues(),
+    })
+    .open();
 }
 
 /** 删除销售发票 */
@@ -80,6 +87,18 @@ async function handleCancelApprove(row: SalesSalesInvoiceApi.SalesInvoice) {
   try {
     await cancelApproveSalesInvoice(row.id!);
     message.success('取消审核成功');
+    handleRefresh();
+  } finally {
+    hide();
+  }
+}
+
+/** 整张冲红 */
+async function handleVoid(row: SalesSalesInvoiceApi.SalesInvoice) {
+  const hide = message.loading({ content: '冲红中...', duration: 0 });
+  try {
+    await voidSalesInvoice(row.id!);
+    message.success('冲红成功');
     handleRefresh();
   } finally {
     hide();
@@ -175,6 +194,17 @@ const [Grid, gridApi] = useVbenVxeGrid({
               },
             },
             {
+              label: '冲红',
+              type: 'link',
+              danger: true,
+              auth: ['sales:invoice:approve'],
+              ifShow: () => row.status === 1,
+              popConfirm: {
+                title: `确认冲红发票 ${row.orderNo} 吗？`,
+                confirm: handleVoid.bind(null, row),
+              },
+            },
+            {
               label: $t('common.delete'),
               type: 'link',
               danger: true,
@@ -191,4 +221,3 @@ const [Grid, gridApi] = useVbenVxeGrid({
     </Grid>
   </Page>
 </template>
-

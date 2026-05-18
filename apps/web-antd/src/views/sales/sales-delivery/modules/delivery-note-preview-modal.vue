@@ -13,9 +13,18 @@ import {
 const props = withDefaults(
   defineProps<{
     deliveryId?: number;
+    loadPreviewApi?: (id: number) => Promise<any>;
+    markPreviewed?: boolean;
     open?: boolean;
+    title?: string;
   }>(),
-  { deliveryId: undefined, open: false },
+  {
+    deliveryId: undefined,
+    loadPreviewApi: undefined,
+    markPreviewed: true,
+    open: false,
+    title: '随货单预览',
+  },
 );
 
 const emit = defineEmits<{
@@ -189,7 +198,8 @@ async function loadPreview() {
   if (!props.deliveryId) return;
   loading.value = true;
   try {
-    preview.value = await getSalesDeliveryNotePreview(props.deliveryId);
+    const loadApi = props.loadPreviewApi ?? getSalesDeliveryNotePreview;
+    preview.value = await loadApi(props.deliveryId);
     await rebuildPages();
     await nextTick();
   } finally {
@@ -202,7 +212,11 @@ function close() {
 }
 
 async function markPreviewedAfterPrint() {
-  if (!props.deliveryId || preview.value?.deliveryNotePreviewed) {
+  if (
+    !props.markPreviewed ||
+    !props.deliveryId ||
+    preview.value?.deliveryNotePreviewed
+  ) {
     return;
   }
   await markSalesDeliveryNotePreviewed(props.deliveryId);
@@ -262,7 +276,7 @@ watch(selectedTemplate, () => {
 <template>
   <Modal
     :open="open"
-    title="随货单预览"
+    :title="title"
     width="1160px"
     wrap-class-name="delivery-note-preview-modal"
     @cancel="close"

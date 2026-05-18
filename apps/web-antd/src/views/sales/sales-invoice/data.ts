@@ -2,16 +2,13 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
-import { centerColumns } from '#/views/sales/common/table';
-
 import {
   INVOICE_TYPE_OPTIONS,
   STATUS_OPTIONS,
 } from '#/views/sales/common/constants';
+import { centerColumns } from '#/views/sales/common/table';
 
 /** 获取合作公司列表 (供客户下拉) */
-
-
 
 /** 列表搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
@@ -118,30 +115,17 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
-      fieldName: 'sourceSaleDeliveryId',
-      label: '来源销货单',
-      component: 'Select',
-      componentProps: {
-        options: [],
-        placeholder: '请选择来源销货单',
-        class: 'w-full',
-        showSearch: true,
-        allowClear: true,
-      },
+      fieldName: 'customerId',
+      component: 'Input',
+      dependencies: { triggerFields: [''], show: () => false },
     },
     {
-      fieldName: 'customerId',
+      fieldName: 'customerName',
       label: '客户',
-      component: 'ApiSelect',
+      component: 'Input',
       componentProps: {
-        placeholder: '请选择客户',
-        allowClear: true,
-        showSearch: true,
-        api: getCooperationList,
-        fieldNames: {
-          label: 'cooperationCompanyName',
-          value: 'cooperationCompanyId',
-        },
+        disabled: true,
+        placeholder: '选择销货单后自动带入',
       },
       rules: 'required',
     },
@@ -190,6 +174,12 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
   return centerColumns([
     { type: 'seq', title: '序号', width: 50, fixed: 'left' },
     {
+      field: 'deliveryOrderNumber',
+      title: '销货单号',
+      minWidth: 160,
+      slots: { default: 'deliveryOrderNumber' },
+    },
+    {
       field: 'productName',
       title: '产品名称',
       minWidth: 150,
@@ -203,9 +193,14 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
     },
     {
       field: 'quantity',
-      title: '数量',
+      title: '开票数量',
       width: 100,
       slots: { default: 'quantity' },
+    },
+    {
+      field: 'availableQuantity',
+      title: '可开票数量',
+      width: 110,
     },
     {
       field: 'unit',
@@ -224,6 +219,12 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
       title: '总价',
       width: 120,
       formatter: 'formatAmount2',
+    },
+    {
+      field: 'remark',
+      title: '备注',
+      minWidth: 160,
+      slots: { default: 'remark' },
     },
     {
       title: '操作',
