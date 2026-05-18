@@ -24,7 +24,7 @@ export namespace InventoryApi {
   export interface InventoryOperation {
     id?: number;
     inventoryId: number;
-    operationType: number; // 1=采购入库 2=采购退货 3=销货出库 4=销售退货 5=销货取消审核入库 6=采购入库取消审核出库 7=采购退货取消审核入库
+    operationType: number; // 1=采购入库 2=采购退货 3=销货出库 4=销售退货 5=销货取消审核入库 6=采购入库取消审核出库 7=采购退货取消审核
     operationTypeName?: string;
     quantity: number;
     partnerId?: number;
