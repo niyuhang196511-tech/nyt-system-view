@@ -45,6 +45,10 @@ function handleDetail(row: SalesPurchaseInboundApi.PurchaseInbound) {
   formModalApi.setData({ type: 'detail', id: row.id }).open();
 }
 
+function isReturnRow(row: SalesPurchaseInboundApi.PurchaseInbound) {
+  return row.orderType === 2 || row.status === 2;
+}
+
 async function handleDelete(id: number) {
   const hide = message.loading({
     content: $t('ui.actionMessage.deleting'),
@@ -158,14 +162,14 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'link',
               icon: ACTION_ICON.EDIT,
               auth: ['sales:purchase-inbound:update'],
-              ifShow: () => row.status === 0,
+              ifShow: () => row.status === 0 && !isReturnRow(row),
               onClick: handleEdit.bind(null, row),
             },
             {
               label: '审核',
               type: 'link',
               auth: ['sales:purchase-inbound:approve'],
-              ifShow: () => row.status === 0,
+              ifShow: () => row.status === 0 && !isReturnRow(row),
               popConfirm: {
                 title: `确认审核单据 ${row.orderNo} 吗？`,
                 confirm: handleApprove.bind(null, row),
@@ -175,7 +179,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: '取消审核',
               type: 'link',
               auth: ['sales:purchase-inbound:approve'],
-              ifShow: () => row.status === 1,
+              ifShow: () => row.status === 1 && !isReturnRow(row),
               popConfirm: {
                 title: `确认取消审核单据 ${row.orderNo} 吗？`,
                 confirm: handleCancelApprove.bind(null, row),
@@ -185,11 +189,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: '导出Word',
               type: 'link',
               auth: ['sales:purchase-inbound:query'],
+              ifShow: () => !isReturnRow(row),
               onClick: handleExportDocx.bind(null, row),
             },
             {
               label: $t('common.delete'),
-              ifShow: () => row.status === 0,
+              ifShow: () => row.status === 0 && !isReturnRow(row),
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.orderNo]),
                 confirm: handleDelete.bind(null, row.id!),

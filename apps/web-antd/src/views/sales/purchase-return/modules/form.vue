@@ -6,12 +6,11 @@ import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { Button, message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import {
   createPurchaseReturn,
-  getAvailableInboundLinesBySupplier,
   getPurchaseReturn,
   updatePurchaseReturn,
 } from '#/api/sales/purchase-return';
@@ -24,17 +23,18 @@ import {
 } from '../../composables/useOrderNumber';
 import { useFormSchema } from '../data';
 import PurchaseReturnItemForm from './item-form.vue';
+import SourceInboundPicker from './source-inbound-picker.vue';
 
 const emit = defineEmits(['success']);
 const formData = ref<SalesPurchaseReturnApi.PurchaseReturn>();
 const formType = ref('');
 const itemFormRef = ref<InstanceType<typeof PurchaseReturnItemForm>>();
+const sourcePickerOpen = ref(false);
+const sourceInboundSummary =
+  ref<SalesPurchaseReturnApi.AvailableInboundOrder>();
 
 const router = useRouter();
-const availableLines = ref<SalesPurchaseReturnApi.AvailableInboundLine[]>([]);
-const sourceInboundOptions = ref<{ label: string; value: number }[]>([]);
 
-/* eslint-disable unicorn/no-nested-ternary */
 const getTitle = computed(() =>
   formType.value === 'create'
     ? $t('ui.actionTitle.create', ['采购退货'])
@@ -59,12 +59,6 @@ const [Form, formApi] = useVbenForm({
       values.orderDate
     ) {
       await regenerateOrderNo(values.orderDate);
-    }
-    if (changedFields.includes('supplierId')) {
-      await handleSupplierChanged(values as Record<string, any>);
-    }
-    if (changedFields.includes('sourceInboundId')) {
-      applySourceInboundFilter(Number(values.sourceInboundId || 0));
     }
   },
 });
@@ -100,53 +94,17 @@ const handleUpdateLines = (
   formApi.setValues({ lines, totalAmount });
 };
 
-async function handleSupplierChanged(values: Record<string, any>) {
-  if (formType.value === 'detail' || !values.supplierId) {
-    availableLines.value = [];
-    sourceInboundOptions.value = [];
-    formApi.updateSchema([
-      {
-        fieldName: 'sourceInboundId',
-        componentProps: { options: [] },
-      },
-    ]);
-    formApi.setValues({ sourceInboundId: undefined });
-    return;
-  }
-  const available = await getAvailableInboundLinesBySupplier(
-    Number(values.supplierId),
-    values.id,
-  );
-  availableLines.value = available ?? [];
-  sourceInboundOptions.value = [
-    ...new Map(
-      availableLines.value.map((line) => [
-        line.inboundId,
-        {
-          label: `${line.inboundOrderNumber || '-'} | ${line.inboundOrderDate || '-'}`,
-          value: Number(line.inboundId),
-        },
-      ]),
-    ).values(),
-  ];
-  formApi.updateSchema([
-    {
-      fieldName: 'sourceInboundId',
-      componentProps: { options: sourceInboundOptions.value },
-    },
-  ]);
-  formApi.setValues({ sourceInboundId: undefined });
-  applySourceInboundFilter(0);
+function openSourcePicker() {
+  sourcePickerOpen.value = true;
 }
 
-function applySourceInboundFilter(sourceInboundId: number) {
-  const filtered =
-    sourceInboundId > 0
-      ? availableLines.value.filter(
-          (line) => Number(line.inboundId) === sourceInboundId,
-        )
-      : availableLines.value;
-  const nextLines: SalesPurchaseReturnApi.PurchaseReturnLine[] = filtered.map(
+function handleSourceInboundConfirm(
+  order: SalesPurchaseReturnApi.AvailableInboundOrder,
+  lines: SalesPurchaseReturnApi.AvailableInboundLine[],
+) {
+  sourceInboundSummary.value = order;
+  const supplierId = Number(order.supplierId || 0);
+  const nextLines: SalesPurchaseReturnApi.PurchaseReturnLine[] = lines.map(
     (line, index) => ({
       seq: index + 1,
       inboundLineId: line.inboundLineId,
@@ -159,7 +117,10 @@ function applySourceInboundFilter(sourceInboundId: number) {
       batchNumber: line.batchNumber,
       quantity: line.availableQuantity || 0,
       returnQuantity: line.availableQuantity || 0,
+      availableQuantity: line.availableQuantity || 0,
       unitId: line.unitId,
+      unitName: line.unitName,
+      unit: line.unitName,
       unitPrice: Number(line.unitPrice || 0),
       totalPrice: Number(
         (line.availableQuantity || 0) * Number(line.unitPrice || 0),
@@ -168,8 +129,14 @@ function applySourceInboundFilter(sourceInboundId: number) {
   );
   formData.value = {
     ...(formData.value || ({} as SalesPurchaseReturnApi.PurchaseReturn)),
+    supplierId,
+    supplierName: order.supplierName,
     lines: nextLines,
   };
+  formApi.setValues({
+    supplierId,
+    supplierName: order.supplierName,
+  });
   handleUpdateLines(nextLines);
 }
 
@@ -206,6 +173,7 @@ const [Modal, modalApi] = useVbenModal({
   async onOpenChange(isOpen: boolean) {
     if (!isOpen) {
       formData.value = undefined;
+      sourceInboundSummary.value = undefined;
       return;
     }
     const data = modalApi.getData<{ id?: number; type: string }>();
@@ -213,21 +181,29 @@ const [Modal, modalApi] = useVbenModal({
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       const today = getCurrentOrderDate();
-      await formApi.setValues({ orderDate: today });
+      await formApi.setValues({
+        orderDate: today,
+        supplierId: undefined,
+        supplierName: undefined,
+      });
       await regenerateOrderNo(today);
-      formApi.updateSchema([
-        {
-          fieldName: 'sourceInboundId',
-          componentProps: { options: [] },
-        },
-      ]);
       return;
     }
     modalApi.lock();
     try {
       formData.value = await getPurchaseReturn(data.id);
+      const firstLine = formData.value?.lines?.[0];
+      if (firstLine?.inboundId || firstLine?.inboundLineId) {
+        sourceInboundSummary.value = {
+          inboundId: Number(firstLine.inboundId || 0),
+          inboundOrderNumber: firstLine.inboundOrderNumber,
+          inboundOrderDate: firstLine.inboundOrderDate,
+          supplierId: formData.value?.supplierId,
+          supplierName: formData.value?.supplierName,
+          lines: [],
+        };
+      }
       await formApi.setValues(formData.value);
-      await handleSupplierChanged(formData.value as Record<string, any>);
     } finally {
       modalApi.unlock();
     }
@@ -241,6 +217,31 @@ const [Modal, modalApi] = useVbenModal({
     class="w-full"
     :show-confirm-button="formType !== 'detail'"
   >
+    <div class="mx-3 mb-3 rounded border border-slate-200 bg-slate-50 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-sm font-medium text-slate-800">来源采购入库</div>
+          <div
+            v-if="sourceInboundSummary"
+            class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-sm text-slate-600"
+          >
+            <span>{{ sourceInboundSummary.inboundOrderNumber || '-' }}</span>
+            <span class="text-slate-300">|</span>
+            <span>{{ sourceInboundSummary.supplierName || '-' }}</span>
+            <span class="text-slate-300">|</span>
+            <span>{{ sourceInboundSummary.inboundOrderDate || '-' }}</span>
+          </div>
+          <div v-else class="mt-1 text-sm text-slate-400">
+            未选择来源采购入库
+          </div>
+        </div>
+        <div v-if="formType !== 'detail'" class="flex shrink-0 flex-wrap gap-2">
+          <Button type="primary" @click="openSourcePicker">
+            {{ sourceInboundSummary ? '重新选择采购入库' : '选择采购入库' }}
+          </Button>
+        </div>
+      </div>
+    </div>
     <Form class="mx-3">
       <template #lines>
         <PurchaseReturnItemForm
@@ -251,5 +252,10 @@ const [Modal, modalApi] = useVbenModal({
         />
       </template>
     </Form>
+    <SourceInboundPicker
+      v-model:open="sourcePickerOpen"
+      :current-return-id="formData?.id"
+      @confirm="handleSourceInboundConfirm"
+    />
   </Modal>
 </template>

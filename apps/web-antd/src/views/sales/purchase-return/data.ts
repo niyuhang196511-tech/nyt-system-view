@@ -2,13 +2,8 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
+import { STATUS_OPTIONS } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
-
-import {
-  STATUS_OPTIONS,
-} from '#/views/sales/common/constants';
-
-
 
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -105,36 +100,17 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
-      fieldName: 'sourceInboundId',
-      label: '可退入库单',
-      component: 'Select',
-      componentProps: {
-        options: [],
-        placeholder: '请先选择供应商',
-        class: 'w-full',
-        showSearch: true,
-        allowClear: true,
-      },
-      dependencies: {
-        triggerFields: ['supplierId'],
-        show(values) {
-          return !!values.supplierId;
-        },
-      },
+      fieldName: 'supplierId',
+      component: 'Input',
+      dependencies: { triggerFields: [''], show: () => false },
     },
     {
-      fieldName: 'supplierId',
+      fieldName: 'supplierName',
       label: '供应商',
-      component: 'ApiSelect',
+      component: 'Input',
       componentProps: {
-        placeholder: '请选择供应商',
-        allowClear: true,
-        showSearch: true,
-        api: getCooperationList,
-        fieldNames: {
-          label: 'cooperationCompanyName',
-          value: 'cooperationCompanyId',
-        },
+        disabled: true,
+        placeholder: '选择采购入库后自动带入',
       },
       rules: 'required',
     },
@@ -190,9 +166,15 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
     },
     {
       field: 'quantity',
-      title: '数量',
+      title: '退货数量',
       width: 120,
       slots: { default: 'quantity' },
+    },
+    {
+      field: 'availableQuantity',
+      title: '可退数量',
+      width: 120,
+      formatter: ({ cellValue }) => cellValue ?? '-',
     },
     {
       field: 'unit',

@@ -1,44 +1,19 @@
 <script lang="ts" setup>
 import type { SalesPurchaseReturnApi } from '#/api/sales/purchase-return';
 
-import { nextTick, onMounted, ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 
-import { Input, InputNumber, Select } from 'ant-design-vue';
+import { Input, InputNumber } from 'ant-design-vue';
 
 import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
-import { requestClient } from '#/api/request';
 
-import {
-  fetchProductsSimpleList,
-  searchModelsByKeyword,
-} from '../../composables/useModelSearch';
 import { useFormItemColumns } from '../data';
 
-interface SiteProduct {
-  id: number;
-  name: string;
-}
-
-interface SiteProductModel {
-  id: number;
-  name: string;
-  productId: number;
-}
-
-interface ProductModelUnit {
-  id: number;
-  unitName: string;
-  conversionQuantity: number;
-  isDefault?: boolean | number;
-}
-
 type LineRow = SalesPurchaseReturnApi.PurchaseReturnLine & {
-  modelOptions?: SiteProductModel[];
   productId?: number;
   seq?: number;
   unit?: string;
   unitName?: string;
-  unitOptions?: ProductModelUnit[];
 };
 
 interface Props {
@@ -54,9 +29,6 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits(['update:lines']);
 
 const tableData = ref<LineRow[]>([]);
-const productOptions = ref<SiteProduct[]>([]);
-const modelSearchLoading = ref(false);
-const globalModelOptions = ref<SiteProductModel[]>([]);
 
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
@@ -84,8 +56,7 @@ watch(
   async (lines) => {
     if (!lines) return;
     tableData.value = (lines as LineRow[]).map((line, index) => {
-      const quantity = Number(line.unitQuantity ?? line.quantity ?? 1);
-      const unitConversion = Number(line.unitConversion ?? 1);
+      const quantity = Number(line.returnQuantity ?? line.quantity ?? 1);
       return {
         ...line,
         seq: line.seq ?? index + 1,
@@ -95,9 +66,9 @@ watch(
         batchNumber: line.batchNumber ?? line.batchNo ?? '',
         unitName: line.unitName ?? line.unit,
         unit: line.unit ?? line.unitName,
-        unitConversion,
         unitQuantity: quantity,
-        baseQuantity: Number(line.baseQuantity ?? quantity * unitConversion),
+        baseQuantity: quantity,
+        availableQuantity: Number(line.availableQuantity ?? quantity),
         totalPrice: Number(
           line.totalPrice ?? quantity * Number(line.unitPrice ?? 0),
         ),
@@ -110,11 +81,11 @@ watch(
 );
 
 function calcTotalPrice(row: LineRow) {
-  const unitConversion = Number(row.unitConversion ?? 1);
-  row.unitQuantity = Number(row.quantity || 0);
-  row.baseQuantity = Number((row.quantity || 0) * unitConversion);
-  row.returnQuantity = row.baseQuantity;
-  row.totalPrice = (row.quantity || 0) * (row.unitPrice || 0);
+  const quantity = Number(row.returnQuantity ?? row.quantity ?? 0);
+  row.quantity = quantity;
+  row.unitQuantity = quantity;
+  row.baseQuantity = quantity;
+  row.totalPrice = quantity * (row.unitPrice || 0);
   const idx = tableData.value.findIndex((r) => r.seq === row.seq);
   if (idx !== -1) {
     tableData.value[idx] = { ...row };
@@ -126,144 +97,32 @@ function emitLines() {
   emit('update:lines', [...tableData.value]);
 }
 
-async function handleModelChange(
-  modelId: number | string | undefined,
-  row: LineRow,
-) {
-  const normalizedId = Number(modelId);
-  row.modelId = Number.isNaN(normalizedId) ? (undefined as any) : normalizedId;
-  const model = (row.modelOptions ?? []).find((m) => m.id === row.modelId);
-  row.modelName = model?.name ?? '';
-  if (model?.productId) {
-    row.productId = model.productId;
-    const product = productOptions.value.find(
-      (item) => item.id === model.productId,
-    );
-    row.productName = product?.name ?? row.productName;
-  }
-  if (!row.modelId) {
-    row.unitOptions = [];
-    row.unitId = undefined;
-    row.unitName = undefined;
-    row.unit = undefined;
-    row.unitConversion = 1;
-    calcTotalPrice(row);
-    return;
-  }
-  try {
-    row.unitOptions = await requestClient.get<ProductModelUnit[]>(
-      `/product/model/unit/list?modelId=${row.modelId}`,
-    );
-  } catch {
-    row.unitOptions = [];
-  }
-  const defaultUnit =
-    row.unitOptions.find((u) => u.isDefault === true || u.isDefault === 1) ??
-    row.unitOptions[0];
-  if (defaultUnit) {
-    row.unitId = defaultUnit.id;
-    row.unitName = defaultUnit.unitName;
-    row.unit = defaultUnit.unitName;
-    row.unitConversion = Number(defaultUnit.conversionQuantity || 1);
-  } else {
-    row.unitId = undefined;
-    row.unitName = undefined;
-    row.unit = undefined;
-    row.unitConversion = 1;
-  }
-  calcTotalPrice(row);
-}
-
-async function handleModelSearch(keyword: string, row: LineRow) {
-  if (!keyword) return;
-  modelSearchLoading.value = true;
-  try {
-    const options = await searchModelsByKeyword(keyword);
-    globalModelOptions.value = options ?? [];
-    row.modelOptions = options ?? [];
-  } finally {
-    modelSearchLoading.value = false;
-  }
-}
-
-function handleUnitChange(unitId: number | string | undefined, row: LineRow) {
-  const normalizedId = Number(unitId);
-  row.unitId = Number.isNaN(normalizedId) ? undefined : normalizedId;
-  const unit = (row.unitOptions ?? []).find((u) => u.id === row.unitId);
-  row.unitName = unit?.unitName;
-  row.unit = unit?.unitName;
-  row.unitConversion = Number(unit?.conversionQuantity || 1);
-  calcTotalPrice(row);
-}
-
-function handleBatchNoChange(row: LineRow) {
-  row.batchNumber = row.batchNo;
-  emitLines();
-}
-
-function handleAdd() {
-  const seq =
-    tableData.value.length > 0
-      ? Math.max(...tableData.value.map((r) => r.seq ?? 0)) + 1
-      : 1;
-  tableData.value.push({
-    seq,
-    productName: '',
-    modelId: undefined as any,
-    batchNo: '',
-    batchNumber: '',
-    quantity: 1,
-    returnQuantity: 1,
-    unitId: undefined,
-    unitName: undefined,
-    unit: '',
-    unitConversion: 1,
-    unitQuantity: 1,
-    baseQuantity: 1,
-    unitPrice: 0,
-    totalPrice: 0,
-  });
-  emitLines();
-}
-
 function handleDelete(row: LineRow) {
   tableData.value = tableData.value.filter((r) => r.seq !== row.seq);
   emitLines();
 }
 
 function validate() {
+  if (tableData.value.length === 0) {
+    throw new Error('请先选择采购入库明细');
+  }
   for (let i = 0; i < tableData.value.length; i++) {
     const item = tableData.value[i] as LineRow;
-    if (!item.modelId) {
-      throw new Error(`第 ${i + 1} 行：产品型号不能为空`);
+    const quantity = Number(item.returnQuantity ?? 0);
+    const availableQuantity = Number(item.availableQuantity ?? quantity);
+    if (!item.inboundLineId) {
+      throw new Error(`第 ${i + 1} 行：来源入库明细不能为空`);
     }
-    if (!item.batchNo) {
-      throw new Error(`第 ${i + 1} 行：批次号不能为空`);
+    if (!quantity || quantity <= 0) {
+      throw new Error(`第 ${i + 1} 行：退货数量必须大于0`);
     }
-    if (!item.quantity || item.quantity <= 0) {
-      throw new Error(`第 ${i + 1} 行：数量必须大于0`);
-    }
-    if (!item.unitId) {
-      throw new Error(`第 ${i + 1} 行：单位不能为空`);
-    }
-    if (!item.unitPrice || item.unitPrice <= 0) {
-      throw new Error(`第 ${i + 1} 行：单价必须大于0`);
+    if (quantity > availableQuantity) {
+      throw new Error(`第 ${i + 1} 行：退货数量不能超过可退数量`);
     }
   }
 }
 
 defineExpose({ validate });
-
-onMounted(async () => {
-  try {
-    productOptions.value = await fetchProductsSimpleList();
-  } catch {
-    productOptions.value = [];
-  }
-  if (tableData.value.length === 0) {
-    handleAdd();
-  }
-});
 </script>
 
 <template>
@@ -273,73 +132,32 @@ onMounted(async () => {
     </template>
 
     <template #modelId="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.modelId"
-        :options="row.modelOptions ?? globalModelOptions"
-        :field-names="{ label: 'name', value: 'id' }"
-        class="w-full"
-        placeholder="输入产品名称或型号搜索"
-        show-search
-        allow-clear
-        :filter-option="false"
-        :loading="modelSearchLoading"
-        @search="handleModelSearch($event, row)"
-        @change="handleModelChange($event, row)"
-      />
-      <span v-else>{{ row.modelName || '-' }}</span>
+      <span>{{ row.modelName || '-' }}</span>
     </template>
 
     <template #batchNo="{ row }">
-      <Input
-        v-if="!disabled"
-        v-model:value="row.batchNo"
-        placeholder="请输入批次号"
-        @change="handleBatchNoChange(row)"
-      />
-      <span v-else>{{ row.batchNo || '-' }}</span>
+      <span>{{ row.batchNo || '-' }}</span>
     </template>
 
     <template #quantity="{ row }">
       <InputNumber
         v-if="!disabled"
-        v-model:value="row.quantity"
+        v-model:value="row.returnQuantity"
         :min="1"
+        :max="row.availableQuantity || undefined"
         :precision="0"
         class="w-full"
         @change="calcTotalPrice(row)"
       />
-      <span v-else>{{ row.quantity ?? '-' }}</span>
+      <span v-else>{{ row.returnQuantity ?? row.quantity ?? '-' }}</span>
     </template>
 
     <template #unit="{ row }">
-      <Select
-        v-if="!disabled"
-        v-model:value="row.unitId"
-        :options="
-          (row.unitOptions ?? []).map((u) => ({
-            label: `${u.unitName}${u.conversionQuantity ? ` (1=${u.conversionQuantity})` : ''}`,
-            value: u.id,
-          }))
-        "
-        class="w-full"
-        placeholder="请选择单位"
-        allow-clear
-        @change="handleUnitChange($event, row)"
-      />
-      <span v-else>{{ row.unitName || row.unit || '-' }}</span>
+      <span>{{ row.unitName || row.unit || '-' }}</span>
     </template>
 
     <template #unitPrice="{ row }">
-      <InputNumber
-        v-if="!disabled"
-        v-model:value="row.unitPrice"
-        :min="0"
-        :precision="2"
-        class="w-full"
-        @change="calcTotalPrice(row)"
-      />
-      <span v-else>{{ row.unitPrice ?? '-' }}</span>
+      <span>{{ row.unitPrice ?? '-' }}</span>
     </template>
 
     <template #remark="{ row }">
@@ -380,11 +198,7 @@ onMounted(async () => {
           </span>
         </div>
       </div>
-      <TableAction
-        v-if="!disabled"
-        class="mt-2 flex justify-center"
-        :actions="[{ label: '添加明细', type: 'default', onClick: handleAdd }]"
-      />
+      <TableAction class="mt-2 flex justify-center" :actions="[]" />
     </template>
   </Grid>
 </template>

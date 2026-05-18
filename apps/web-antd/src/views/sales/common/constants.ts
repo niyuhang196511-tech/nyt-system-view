@@ -14,4 +14,5 @@ export const INVOICE_TYPE_OPTIONS = [
 export const STATUS_OPTIONS = [
   { label: '待审核', value: 0 },
   { label: '审核通过', value: 1 },
+  { label: '退货', value: 2 },
 ];

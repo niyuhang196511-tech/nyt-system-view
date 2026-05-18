@@ -144,6 +144,8 @@ export namespace SalesPurchaseInboundApi {
     totalAmount: number;
     sourceType?: number;
     sourceSaleDeliveryId?: number;
+    sourceInboundId?: number;
+    sourceReturnId?: number;
     saleDeliveryId?: number;
     lines: PurchaseInboundLine[];
   }
