@@ -3,7 +3,7 @@ import type { SalesSalesInvoiceApi } from '#/api/sales/sales-invoice';
 
 import { nextTick, ref, watch } from 'vue';
 
-import { Input, InputNumber } from 'ant-design-vue';
+import { Input, InputNumber, Tag } from 'ant-design-vue';
 
 import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { voidSalesInvoiceLine } from '#/api/sales/sales-invoice';
@@ -187,6 +187,16 @@ defineExpose({ validate });
         @change="emitRows"
       />
       <span v-else>{{ row.remark || '-' }}</span>
+    </template>
+
+    <template #voidStatus="{ row }">
+      <Tag
+        v-if="props.invoiceStatus === 1"
+        :color="row.isVoided ? 'red' : 'green'"
+      >
+        {{ row.isVoided ? '已冲红' : '未冲红' }}
+      </Tag>
+      <span v-else>-</span>
     </template>
 
     <template #actions="{ row }">

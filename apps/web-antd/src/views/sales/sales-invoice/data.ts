@@ -227,6 +227,12 @@ export function useFormItemColumns(): VxeTableGridOptions['columns'] {
       slots: { default: 'remark' },
     },
     {
+      field: 'isVoided',
+      title: '冲红状态',
+      width: 100,
+      slots: { default: 'voidStatus' },
+    },
+    {
       title: '操作',
       width: 70,
       fixed: 'right',
