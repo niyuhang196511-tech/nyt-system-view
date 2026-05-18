@@ -166,6 +166,9 @@ async function handleSourceDeliveryConfirm(
 }
 
 function openSourcePicker() {
+  if (formType.value !== 'create') {
+    return;
+  }
   sourcePickerOpen.value = true;
 }
 
@@ -197,6 +200,9 @@ function formatSourceDeliveryNumber(
 }
 
 async function clearSourceDelivery() {
+  if (formType.value !== 'create') {
+    return;
+  }
   sourceDeliverySummary.value = [];
   formData.value = {
     ...(formData.value ?? ({} as SalesSalesInvoiceApi.SalesInvoice)),
@@ -347,7 +353,7 @@ const [Modal, modalApi] = useVbenModal({
           </div>
           <div v-else class="mt-1 text-sm text-slate-400">未选择来源销货单</div>
         </div>
-        <div v-if="formType !== 'detail'" class="flex shrink-0 flex-wrap gap-2">
+        <div v-if="formType === 'create'" class="flex shrink-0 flex-wrap gap-2">
           <Button type="primary" @click="openSourcePicker">
             {{
               sourceDeliverySummary.length > 0 ? '重新选择销货单' : '选择销货单'
