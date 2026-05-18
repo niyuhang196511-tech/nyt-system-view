@@ -12,6 +12,7 @@ import {
   Pagination,
   Spin,
   Table,
+  Tag,
 } from 'ant-design-vue';
 
 import { getAvailableDeliveryOrders } from '#/api/sales/sales-invoice';
@@ -44,8 +45,9 @@ const orders = ref<SalesSalesInvoiceApi.AvailableDeliveryOrder[]>([]);
 const selectedCustomerId = ref<number>();
 const selectedOrderIds = ref<number[]>([]);
 const selectedLineKeys = ref<number[]>([]);
+const selectedLineCount = computed(() => selectedLineKeys.value.length);
 const LINE_TABLE_SCROLL_X = 980;
-const LINE_TABLE_SCROLL_Y = 'max(180px, calc(100vh - 560px))';
+const LINE_TABLE_SCROLL_Y = 'max(220px, calc(100vh - 430px))';
 
 const customers = computed(() => {
   const map = new Map<
@@ -97,7 +99,7 @@ const pagedOrders = computed(() => {
 });
 const selectedOrders = computed(() => {
   const keySet = new Set(selectedOrderIds.value);
-  return filteredOrders.value.filter((order) => keySet.has(order.deliveryId));
+  return orders.value.filter((order) => keySet.has(order.deliveryId));
 });
 const visibleLines = computed(() =>
   selectedOrders.value.flatMap((order) => order.lines ?? []),
@@ -107,58 +109,12 @@ const selectedLines = computed(() => {
   return visibleLines.value.filter((line) => keySet.has(line.deliveryLineId));
 });
 
-const orderRowSelection = computed(() => ({
-  selectedRowKeys: selectedOrderIds.value,
-  onChange: (keys: Array<number | string>) => {
-    selectedOrderIds.value = keys.map(Number);
-    const visibleLineKeys = new Set(
-      selectedOrders.value.flatMap((order) =>
-        (order.lines ?? []).map((line) => line.deliveryLineId),
-      ),
-    );
-    selectedLineKeys.value = selectedLineKeys.value.filter((key) =>
-      visibleLineKeys.has(key),
-    );
-  },
-}));
 const lineRowSelection = computed(() => ({
   selectedRowKeys: selectedLineKeys.value,
   onChange: (keys: Array<number | string>) => {
     selectedLineKeys.value = keys.map(Number);
   },
 }));
-
-const orderColumns = [
-  {
-    align: 'center' as const,
-    dataIndex: 'deliveryOrderNumber',
-    ellipsis: true,
-    title: '销货单号',
-    width: 180,
-  },
-  {
-    align: 'center' as const,
-    dataIndex: 'deliveryOrderDate',
-    title: '销货日期',
-    width: 120,
-  },
-  {
-    align: 'center' as const,
-    dataIndex: 'totalAmount',
-    title: '总价',
-    width: 100,
-  },
-  {
-    align: 'center' as const,
-    customRender: ({
-      record,
-    }: {
-      record: SalesSalesInvoiceApi.AvailableDeliveryOrder;
-    }) => record.lines?.length ?? 0,
-    title: '可开票明细',
-    width: 110,
-  },
-];
 
 const lineColumns = [
   {
@@ -230,9 +186,40 @@ function selectCustomer(customerId: number) {
   pageNo.value = 1;
 }
 
+function getOrderAvailableQuantity(
+  order: SalesSalesInvoiceApi.AvailableDeliveryOrder,
+) {
+  return (order.lines ?? []).reduce(
+    (sum, line) => sum + Number(line.availableQuantity ?? 0),
+    0,
+  );
+}
+
+function handleSearch() {
+  pageNo.value = 1;
+}
+
 function handlePageChange(nextPageNo: number, nextPageSize: number) {
   pageNo.value = nextPageNo;
   pageSize.value = nextPageSize;
+}
+
+function toggleOrder(order: SalesSalesInvoiceApi.AvailableDeliveryOrder) {
+  const exists = selectedOrderIds.value.includes(order.deliveryId);
+  const lineKeys = (order.lines ?? []).map((line) => line.deliveryLineId);
+  if (exists) {
+    selectedOrderIds.value = selectedOrderIds.value.filter(
+      (id) => id !== order.deliveryId,
+    );
+    selectedLineKeys.value = selectedLineKeys.value.filter(
+      (key) => !lineKeys.includes(key),
+    );
+    return;
+  }
+  selectedOrderIds.value = [...selectedOrderIds.value, order.deliveryId];
+  selectedLineKeys.value = [
+    ...new Set([...lineKeys, ...selectedLineKeys.value]),
+  ];
 }
 
 function close() {
@@ -327,38 +314,77 @@ watch(
         </Spin>
       </div>
       <div
-        class="grid min-w-0 flex-1 grid-rows-[minmax(220px,32vh)_minmax(0,1fr)] gap-3 overflow-hidden"
+        class="grid min-w-0 flex-1 grid-rows-[minmax(220px,34vh)_minmax(0,1fr)] gap-3 overflow-hidden"
       >
         <div
           class="flex min-h-0 flex-col overflow-hidden rounded border border-slate-200"
         >
           <div
-            class="border-b border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800"
+            class="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2"
           >
-            销货单
-          </div>
-          <div class="border-b border-slate-100 p-2">
+            <span class="text-sm font-medium text-slate-800">销货单</span>
             <Input
               v-model:value="keyword"
+              class="w-full sm:w-64 md:ml-auto"
               allow-clear
-              placeholder="搜索销货单"
+              :disabled="!selectedCustomerId"
+              placeholder="输入销货单编号"
+              @press-enter="handleSearch"
             />
+            <Button
+              type="primary"
+              :disabled="!selectedCustomerId"
+              @click="handleSearch"
+            >
+              查询
+            </Button>
           </div>
           <Spin
             :spinning="loading"
             wrapper-class-name="source-order-list-spin min-h-0 flex-1 overflow-hidden"
           >
-            <Table
-              :columns="orderColumns"
-              :data-source="pagedOrders"
-              :pagination="false"
-              :row-key="(row) => row.deliveryId"
-              :row-selection="orderRowSelection"
-              bordered
-              size="small"
-              table-layout="fixed"
-            />
-            <Empty v-if="!loading && filteredOrders.length === 0" />
+            <div class="min-h-0 flex-1 overflow-auto p-2">
+              <div
+                v-for="order in pagedOrders"
+                :key="order.deliveryId"
+                class="mb-2 cursor-pointer rounded border px-3 py-2 transition"
+                :class="
+                  selectedOrderIds.includes(order.deliveryId)
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-slate-200 hover:border-blue-300'
+                "
+                @click="toggleOrder(order)"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="truncate font-medium text-slate-800">
+                      {{ order.deliveryOrderNumber || '-' }}
+                    </div>
+                    <div class="mt-1 truncate text-xs text-slate-500">
+                      {{ order.customerName || '-' }}
+                    </div>
+                  </div>
+                  <Tag
+                    :color="
+                      selectedOrderIds.includes(order.deliveryId)
+                        ? 'blue'
+                        : 'default'
+                    "
+                    class="shrink-0"
+                  >
+                    可开票 {{ getOrderAvailableQuantity(order) }}
+                  </Tag>
+                </div>
+                <div
+                  class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500"
+                >
+                  <span>{{ order.deliveryOrderDate || '-' }}</span>
+                  <span>总额：{{ order.totalAmount ?? 0 }}</span>
+                  <span>明细：{{ order.lines?.length ?? 0 }} 行</span>
+                </div>
+              </div>
+              <Empty v-if="!loading && pagedOrders.length === 0" />
+            </div>
           </Spin>
           <Pagination
             class="shrink-0 self-end px-2 pb-2"
@@ -370,31 +396,31 @@ watch(
             @change="handlePageChange"
           />
         </div>
-        <Spin :spinning="loading" wrapper-class-name="min-h-0 overflow-hidden">
-          <Table
-            :columns="lineColumns"
-            :data-source="visibleLines"
-            :pagination="false"
-            :row-key="(row) => row.deliveryLineId"
-            :row-selection="lineRowSelection"
-            bordered
-            size="small"
-            table-layout="fixed"
-            :scroll="{ x: LINE_TABLE_SCROLL_X, y: LINE_TABLE_SCROLL_Y }"
-          />
-        </Spin>
+        <div class="min-h-0 overflow-hidden rounded border border-slate-200">
+          <Spin
+            :spinning="loading"
+            wrapper-class-name="h-full min-h-0 overflow-hidden"
+          >
+            <Table
+              class="source-delivery-line-table"
+              :columns="lineColumns"
+              :data-source="visibleLines"
+              :pagination="false"
+              :row-key="(row) => row.deliveryLineId"
+              :row-selection="lineRowSelection"
+              bordered
+              size="small"
+              table-layout="fixed"
+              :scroll="{ x: LINE_TABLE_SCROLL_X, y: LINE_TABLE_SCROLL_Y }"
+            />
+          </Spin>
+        </div>
       </div>
     </div>
     <template #footer>
       <Button @click="close">取消</Button>
-      <Button
-        type="primary"
-        :disabled="selectedOrders.length === 0 || selectedLines.length === 0"
-        @click="confirm"
-      >
-        确认带入{{
-          selectedLines.length > 0 ? `(${selectedLines.length})` : ''
-        }}
+      <Button type="primary" @click="confirm">
+        确认带入{{ selectedLineCount ? `(${selectedLineCount})` : '' }}
       </Button>
     </template>
   </Modal>
@@ -415,5 +441,10 @@ watch(
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
+}
+
+:deep(.source-delivery-line-table .ant-table-cell) {
+  vertical-align: middle;
+  text-align: center;
 }
 </style>

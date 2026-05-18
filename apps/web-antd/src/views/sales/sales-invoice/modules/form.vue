@@ -330,7 +330,11 @@ const [Modal, modalApi] = useVbenModal({
           <div v-else class="mt-1 text-sm text-slate-400">未选择来源销货单</div>
         </div>
         <div v-if="formType !== 'detail'" class="flex shrink-0 flex-wrap gap-2">
-          <Button type="primary" @click="openSourcePicker">选择销货单</Button>
+          <Button type="primary" @click="openSourcePicker">
+            {{
+              sourceDeliverySummary.length > 0 ? '重新选择销货单' : '选择销货单'
+            }}
+          </Button>
           <Button
             v-if="sourceDeliverySummary.length > 0"
             danger
