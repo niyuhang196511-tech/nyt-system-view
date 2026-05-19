@@ -97,8 +97,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     columns: useFormItemColumns(),
     columnConfig: { resizable: true },
     customConfig: {
-      storage: true,
-      storageKey: 'sales-purchase-inbound-item-columns',
+      storage: { visible: true, resizable: true },
     },
     data: tableData.value,
     minHeight: 200,
@@ -839,7 +838,7 @@ onBeforeUnmount(() => {
         class="w-full"
         placeholder="请选择单位"
         allow-clear
-        @change="handleUnitChange($event, row)"
+        @change="handleUnitChange($event as string | number | undefined, row)"
       />
       <span v-else>{{ row.unitName || row.unit || '-' }}</span>
     </template>

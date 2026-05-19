@@ -3,19 +3,15 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
 import {
+  AUDIT_STATUS_OPTIONS,
   getOptionLabel,
+  INVOICE_RED_STATUS_OPTIONS,
   INVOICE_TYPE_OPTIONS,
   INVOICE_TYPE_TAG_COLORS,
+  PROGRESS_STATUS_TAG_COLORS,
   STATUS_TAG_COLORS,
 } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
-
-/** 获取合作公司列表 (供客户下拉) */
-const INVOICE_STATUS_OPTIONS = [
-  { label: '待审核', value: 0 },
-  { label: '审核通过', value: 1 },
-  { label: '冲红', value: 2 },
-];
 
 /** 列表搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
@@ -52,8 +48,18 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '状态',
       component: 'Select',
       componentProps: {
-        options: INVOICE_STATUS_OPTIONS,
+        options: AUDIT_STATUS_OPTIONS,
         placeholder: '请选择状态',
+        allowClear: true,
+      },
+    },
+    {
+      fieldName: 'redStatus',
+      label: '冲红状态',
+      component: 'Select',
+      componentProps: {
+        options: INVOICE_RED_STATUS_OPTIONS,
+        placeholder: '请选择冲红状态',
         allowClear: true,
       },
     },
@@ -91,6 +97,12 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       slots: { default: 'status' },
     },
     {
+      field: 'redStatus',
+      title: '冲红状态',
+      width: 100,
+      slots: { default: 'redStatus' },
+    },
+    {
       title: '操作',
       width: 220,
       fixed: 'right',
@@ -109,7 +121,14 @@ export function getInvoiceTypeTag(value?: number) {
 export function getInvoiceStatusTag(value?: number) {
   return {
     color: STATUS_TAG_COLORS[value ?? -1] ?? 'default',
-    label: getOptionLabel(INVOICE_STATUS_OPTIONS, value),
+    label: getOptionLabel(AUDIT_STATUS_OPTIONS, value),
+  };
+}
+
+export function getInvoiceRedStatusTag(value?: number) {
+  return {
+    color: PROGRESS_STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(INVOICE_RED_STATUS_OPTIONS, value),
   };
 }
 

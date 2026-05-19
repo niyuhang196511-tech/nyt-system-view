@@ -45,6 +45,9 @@ export namespace SalesPurchaseOrderApi {
     invoiceType: number;
     remark?: string;
     status: number;
+    paymentStatus?: number;
+    invoiceStatus?: number;
+    returnStatus?: number;
     totalAmount: number;
     sourceSalesDeliveryIds?: number[];
     lines: PurchaseOrderLine[];
@@ -54,6 +57,9 @@ export namespace SalesPurchaseOrderApi {
     orderNumber?: string;
     modelName?: string;
     status?: number;
+    paymentStatus?: number;
+    invoiceStatus?: number;
+    returnStatus?: number;
     supplierId?: number;
   }
 

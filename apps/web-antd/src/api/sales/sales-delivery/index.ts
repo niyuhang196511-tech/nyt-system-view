@@ -1,6 +1,7 @@
 import type { PageParam, PageResult } from '@vben/request';
 
 import { requestClient } from '#/api/request';
+import { normalizeOrderDate } from '#/views/sales/common/normalizers';
 
 export namespace SalesSalesDeliveryApi {
   export interface SalesDeliveryLine {
@@ -61,6 +62,7 @@ export namespace SalesSalesDeliveryApi {
     status: number;
     paymentStatus?: number;
     invoiceStatus?: number;
+    returnStatus?: number;
     deliveryNotePreviewed?: boolean;
     deliveryNotePreviewTime?: string;
     totalAmount: number;
@@ -76,6 +78,7 @@ export namespace SalesSalesDeliveryApi {
     status?: number;
     paymentStatus?: number;
     invoiceStatus?: number;
+    returnStatus?: number;
     customerId?: number;
   }
 
@@ -173,34 +176,8 @@ export namespace SalesSalesDeliveryApi {
   }
 }
 
-function toTwoDigits(value: number) {
-  return `${value}`.padStart(2, '0');
-}
-
 function normalizeDate(value: any): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  if (typeof value === 'string') {
-    return value.slice(0, 10);
-  }
-  if (Array.isArray(value) && value.length >= 3) {
-    const [year, month, day] = value.map(Number);
-    if ([year, month, day].some((item) => Number.isNaN(item))) {
-      return undefined;
-    }
-    return `${year}-${toTwoDigits(month)}-${toTwoDigits(day)}`;
-  }
-  if (typeof value === 'object') {
-    const year = Number(value.year);
-    const month = Number(value.monthValue ?? value.month);
-    const day = Number(value.dayOfMonth ?? value.day);
-    if ([year, month, day].some((item) => Number.isNaN(item))) {
-      return undefined;
-    }
-    return `${year}-${toTwoDigits(month)}-${toTwoDigits(day)}`;
-  }
-  return undefined;
+  return normalizeOrderDate(value);
 }
 
 function normalizeLine(

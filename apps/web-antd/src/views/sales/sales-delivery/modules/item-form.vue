@@ -19,6 +19,7 @@ import { ACTION_ICON, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { requestClient } from '#/api/request';
 
 import { useFormItemColumns } from '../data';
+import { toCurrentUnitFloor } from '../../common/normalizers';
 
 interface ProductModelUnit {
   id: number;
@@ -78,20 +79,12 @@ const batchRows = ref<BatchSelection[]>([]);
 const selectedBatchKeys = ref<(number | string)[]>([]);
 const skipNextLinesSync = ref(false);
 
-function toCurrentUnitFloor(baseQuantity: number, unitConversion: number) {
-  if (unitConversion <= 0) {
-    return Math.floor(baseQuantity);
-  }
-  return Math.floor(baseQuantity / unitConversion);
-}
-
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
     columns: useFormItemColumns(),
     columnConfig: { resizable: true },
     customConfig: {
-      storage: true,
-      storageKey: 'sales-sales-delivery-item-columns',
+      storage: { visible: true, resizable: true },
     },
     data: tableData.value,
     minHeight: 200,
@@ -133,7 +126,7 @@ const batchColumns = [
     title: '本次出货数量(当前单位)',
     width: 190,
     customRender: ({ record }: { record: BatchSelection }) =>
-      h(InputNumber, {
+      h(InputNumber as any, {
         class: 'w-full',
         disabled: !isBatchSelected(record),
         max: record.availableUnitQuantity,
@@ -693,7 +686,7 @@ defineExpose({ importSourceLines, validate });
             v-model:value="row.qtyMatch"
             button-style="solid"
             size="small"
-            @change="handleMatchChange(row)"
+            @change="handleMatchChange"
           >
             <Radio.Button :value="true">是</Radio.Button>
             <Radio.Button :value="false">否</Radio.Button>
@@ -713,7 +706,7 @@ defineExpose({ importSourceLines, validate });
             v-model:value="row.packagingMatch"
             button-style="solid"
             size="small"
-            @change="handleMatchChange(row)"
+            @change="handleMatchChange"
           >
             <Radio.Button :value="true">是</Radio.Button>
             <Radio.Button :value="false">否</Radio.Button>
@@ -733,7 +726,7 @@ defineExpose({ importSourceLines, validate });
             v-model:value="row.expiryMatch"
             button-style="solid"
             size="small"
-            @change="handleMatchChange(row)"
+            @change="handleMatchChange"
           >
             <Radio.Button :value="true">是</Radio.Button>
             <Radio.Button :value="false">否</Radio.Button>
@@ -753,7 +746,7 @@ defineExpose({ importSourceLines, validate });
             v-model:value="row.transportMatch"
             button-style="solid"
             size="small"
-            @change="handleMatchChange(row)"
+            @change="handleMatchChange"
           >
             <Radio.Button :value="true">是</Radio.Button>
             <Radio.Button :value="false">否</Radio.Button>

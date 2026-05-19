@@ -40,8 +40,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     columnConfig: { resizable: true },
     columns: useFormItemColumns(),
     customConfig: {
-      storage: true,
-      storageKey: 'sales-sales-invoice-item-columns',
+      storage: { visible: true, resizable: true },
     },
     data: tableData.value,
     minHeight: 200,
@@ -207,7 +206,7 @@ defineExpose({ validate });
             ? [
                 {
                   label: '冲红',
-                  type: 'link',
+                  type: 'link' as const,
                   icon: 'lucide:rotate-ccw',
                   danger: true,
                   popConfirm: {
@@ -219,7 +218,7 @@ defineExpose({ validate });
             : [
                 {
                   label: '删除',
-                  type: 'link',
+                  type: 'link' as const,
                   danger: true,
                   icon: ACTION_ICON.DELETE,
                   popConfirm: {

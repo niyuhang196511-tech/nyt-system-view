@@ -174,7 +174,10 @@ async function loadOrders() {
     );
     pageNo.value = 1;
     if (orders.value.length > 0) {
-      await selectOrder(orders.value[0]);
+      const firstOrder = orders.value[0];
+      if (firstOrder) {
+        await selectOrder(firstOrder);
+      }
     } else {
       selectedOrder.value = undefined;
       selectedLines.value = [];

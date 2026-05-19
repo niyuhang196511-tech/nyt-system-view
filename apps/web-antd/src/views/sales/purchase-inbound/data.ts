@@ -5,8 +5,8 @@ import { getCooperationList } from '#/api/company/cooperation';
 import { centerColumns } from '#/views/sales/common/table';
 
 import {
+  AUDIT_STATUS_OPTIONS,
   getOptionLabel,
-  STATUS_OPTIONS,
   STATUS_TAG_COLORS,
 } from '#/views/sales/common/constants';
 
@@ -44,7 +44,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '状态',
       component: 'Select',
       componentProps: {
-        options: STATUS_OPTIONS,
+        options: AUDIT_STATUS_OPTIONS,
         placeholder: '请选择状态',
         allowClear: true,
       },
@@ -87,7 +87,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
 export function getStatusTag(value?: number) {
   return {
     color: STATUS_TAG_COLORS[value ?? -1] ?? 'default',
-    label: getOptionLabel(STATUS_OPTIONS, value),
+    label: getOptionLabel(AUDIT_STATUS_OPTIONS, value),
   };
 }
 

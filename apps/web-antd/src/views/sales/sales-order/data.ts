@@ -3,12 +3,12 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
 import {
+  AUDIT_STATUS_OPTIONS,
   getOptionLabel,
   INVOICE_TYPE_OPTIONS,
   INVOICE_TYPE_TAG_COLORS,
   PAYMENT_METHOD_OPTIONS,
   PAYMENT_METHOD_TAG_COLORS,
-  STATUS_OPTIONS,
   STATUS_TAG_COLORS,
 } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
@@ -47,7 +47,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '状态',
       component: 'Select',
       componentProps: {
-        options: STATUS_OPTIONS,
+        options: AUDIT_STATUS_OPTIONS,
         placeholder: '请选择状态',
         allowClear: true,
       },
@@ -116,7 +116,7 @@ export function getInvoiceTypeTag(value?: number) {
 export function getStatusTag(value?: number) {
   return {
     color: STATUS_TAG_COLORS[value ?? -1] ?? 'default',
-    label: getOptionLabel(STATUS_OPTIONS, value),
+    label: getOptionLabel(AUDIT_STATUS_OPTIONS, value),
   };
 }
 

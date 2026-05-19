@@ -3,30 +3,19 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
 import {
+  AUDIT_STATUS_OPTIONS,
+  INVOICE_STATUS_OPTIONS,
+  PAYMENT_STATUS_OPTIONS,
+  PROGRESS_STATUS_TAG_COLORS,
+  RETURN_STATUS_OPTIONS,
   getOptionLabel,
   PREVIEW_TAG_COLORS,
-  STATUS_OPTIONS,
   STATUS_TAG_COLORS,
 } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
 
-export const PAYMENT_STATUS_OPTIONS = [
-  { label: '未付款', value: 0 },
-  { label: '已付款', value: 1 },
-];
-
-export const INVOICE_STATUS_OPTIONS = [
-  { label: '未开票', value: 0 },
-  { label: '已开票', value: 1 },
-];
-
 export const PAYMENT_STATUS_TAG_COLORS: Record<number, string> = {
   0: 'warning',
-  1: 'success',
-};
-
-export const INVOICE_STATUS_TAG_COLORS: Record<number, string> = {
-  0: 'default',
   1: 'success',
 };
 
@@ -64,7 +53,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '状态',
       component: 'Select',
       componentProps: {
-        options: STATUS_OPTIONS,
+        options: AUDIT_STATUS_OPTIONS,
         placeholder: '请选择状态',
         allowClear: true,
       },
@@ -128,6 +117,12 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       slots: { default: 'invoiceStatus' },
     },
     {
+      field: 'returnStatus',
+      title: '退货状态',
+      width: 100,
+      slots: { default: 'returnStatus' },
+    },
+    {
       field: 'deliveryNotePreviewed',
       title: '随货单预览',
       width: 120,
@@ -145,7 +140,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
 export function getStatusTag(value?: number) {
   return {
     color: STATUS_TAG_COLORS[value ?? -1] ?? 'default',
-    label: getOptionLabel(STATUS_OPTIONS, value),
+    label: getOptionLabel(AUDIT_STATUS_OPTIONS, value),
   };
 }
 
@@ -158,8 +153,15 @@ export function getPaymentStatusTag(value?: number) {
 
 export function getInvoiceStatusTag(value?: number) {
   return {
-    color: INVOICE_STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    color: PROGRESS_STATUS_TAG_COLORS[value ?? -1] ?? 'default',
     label: getOptionLabel(INVOICE_STATUS_OPTIONS, value),
+  };
+}
+
+export function getReturnStatusTag(value?: number) {
+  return {
+    color: PROGRESS_STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(RETURN_STATUS_OPTIONS, value),
   };
 }
 

@@ -35,8 +35,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     columns: useFormItemColumns(),
     columnConfig: { resizable: true },
     customConfig: {
-      storage: true,
-      storageKey: 'sales-purchase-return-item-columns',
+      storage: { visible: true, resizable: true },
     },
     data: tableData.value,
     minHeight: 200,

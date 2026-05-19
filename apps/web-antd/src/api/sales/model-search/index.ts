@@ -34,7 +34,7 @@ export interface PurchaseLatestPrice {
 }
 
 export interface SiteProduct {
-  id: number;
+  id?: number;
   name?: string;
   productName?: string;
 }
@@ -60,7 +60,7 @@ function buildProductNameMap(products: SiteProduct[]) {
   const map = new Map<number, string>();
   products.forEach((item) => {
     const id = toSafeId(item.id);
-    const name = normalizeText(item.productName ?? item.name);
+    const name = normalizeText(item.productName);
     if (id && name) {
       map.set(id, name);
     }
@@ -231,7 +231,7 @@ export async function fetchProductsSimpleList() {
   return (list ?? [])
     .map((item) => ({
       id: Number(item.id ?? 0),
-      name: item.productName ?? item.name,
+      name: item.productName,
     }))
     .filter((item) => item.id > 0);
 }

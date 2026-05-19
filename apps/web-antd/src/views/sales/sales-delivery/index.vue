@@ -11,16 +11,15 @@ import {
   approveSalesDelivery,
   cancelApproveSalesDelivery,
   deleteSalesDelivery,
-  getSalesDelivery,
   getSalesDeliveryPage,
 } from '#/api/sales/sales-delivery';
 import { $t } from '#/locales';
-import { exportSalesDeliveryDocx } from '#/utils/docx/sales-delivery';
 
 import {
   getInvoiceStatusTag,
   getPaymentStatusTag,
   getPreviewTag,
+  getReturnStatusTag,
   getStatusTag,
   useGridColumns,
   useGridFormSchema,
@@ -78,17 +77,6 @@ async function handleApprove(row: SalesSalesDeliveryApi.SalesDelivery) {
     await approveSalesDelivery(row.id!);
     message.success('审核成功');
     handleRefresh();
-  } finally {
-    hide();
-  }
-}
-
-// eslint-disable-next-line no-unused-vars
-async function _handleExportDocx(row: SalesSalesDeliveryApi.SalesDelivery) {
-  const hide = message.loading({ content: '正在生成文档...', duration: 0 });
-  try {
-    const detail = await getSalesDelivery(row.id!);
-    await exportSalesDeliveryDocx(detail);
   } finally {
     hide();
   }
@@ -240,6 +228,11 @@ let currentSearchValues: Record<string, any> = {};
       <template #invoiceStatus="{ row }">
         <Tag :color="getInvoiceStatusTag(row.invoiceStatus).color">
           {{ getInvoiceStatusTag(row.invoiceStatus).label }}
+        </Tag>
+      </template>
+      <template #returnStatus="{ row }">
+        <Tag :color="getReturnStatusTag(row.returnStatus).color">
+          {{ getReturnStatusTag(row.returnStatus).label }}
         </Tag>
       </template>
       <template #deliveryNotePreviewed="{ row }">

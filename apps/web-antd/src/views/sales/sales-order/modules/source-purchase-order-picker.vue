@@ -177,7 +177,10 @@ async function loadOrders() {
     orders.value = result.list ?? [];
     total.value = Number(result.total ?? 0);
     if (orders.value.length > 0) {
-      await selectOrder(orders.value[0]);
+      const firstOrder = orders.value[0];
+      if (firstOrder) {
+        await selectOrder(firstOrder);
+      }
     } else {
       selectedOrder.value = undefined;
       selectedLineKeys.value = [];
@@ -207,7 +210,7 @@ async function selectOrder(order: SalesSalesOrderApi.SourcePurchaseOrder) {
   try {
     const detail = await getSourcePurchaseOrder(order.id);
     selectedOrder.value = detail;
-    selectedLineKeys.value = getDefaultSelectedLineKeys(detail.lines);
+    selectedLineKeys.value = getDefaultSelectedLineKeys(detail?.lines);
   } finally {
     detailLoading.value = false;
   }
@@ -246,7 +249,7 @@ function confirm() {
 }
 
 function getLineRowKey(row: SalesSalesOrderApi.SourcePurchaseOrderLine) {
-  return row.id;
+  return row.id ?? row.modelId;
 }
 
 watch(

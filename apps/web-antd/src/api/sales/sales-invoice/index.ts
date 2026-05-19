@@ -76,6 +76,7 @@ export namespace SalesSalesInvoiceApi {
     invoiceType: number;
     remark?: string;
     status: number;
+    redStatus?: number;
     totalAmount: number;
     sourceSalesDeliveryIds?: number[];
     sourceSaleDeliveryId?: number;
@@ -88,6 +89,7 @@ export namespace SalesSalesInvoiceApi {
     orderNo?: string;
     modelName?: string;
     status?: number;
+    redStatus?: number;
     customerId?: number;
   }
 

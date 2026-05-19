@@ -144,7 +144,11 @@ export namespace SalesPurchaseInboundApi {
     salesmanId?: number;
     salesmanName?: string;
     remark?: string;
+    orderType?: number;
     status: number;
+    paymentStatus?: number;
+    invoiceStatus?: number;
+    returnStatus?: number;
     totalAmount: number;
     sourceType?: number;
     sourceSaleDeliveryId?: number;
@@ -159,6 +163,9 @@ export namespace SalesPurchaseInboundApi {
     orderNo?: string;
     modelName?: string;
     status?: number;
+    paymentStatus?: number;
+    invoiceStatus?: number;
+    returnStatus?: number;
     supplierId?: number;
   }
 

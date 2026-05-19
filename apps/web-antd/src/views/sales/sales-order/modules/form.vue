@@ -23,6 +23,7 @@ import {
   initOrderNumber,
   SALES_ORDER_TYPE,
 } from '../../composables/useOrderNumber';
+import { normalizeOrderDate, sumTotalPrice } from '../../common/normalizers';
 import { useFormSchema } from '../data';
 import SalesOrderItemForm from './item-form.vue';
 import SourcePurchaseOrderPicker from './source-purchase-order-picker.vue';
@@ -97,7 +98,7 @@ const handleUpdateLines = (lines: SalesSalesOrderApi.SalesOrderLine[]) => {
   } else {
     formData.value = { lines } as SalesSalesOrderApi.SalesOrder;
   }
-  const totalAmount = lines.reduce((s, l) => s + (l.totalPrice || 0), 0);
+  const totalAmount = sumTotalPrice(lines);
   const shouldClearSource = Boolean(
     formType.value === 'create' &&
       importedSourcePurchaseOrderId.value &&
@@ -182,7 +183,7 @@ function handleSourcePurchaseOrderConfirm(
   formApi.setValues({
     customerId: sourceOrder.companyId,
     sourcePurchaseOrderId: Number(sourceOrder.id),
-    totalAmount: nextLines.reduce((s, l) => s + (l.totalPrice || 0), 0),
+      totalAmount: sumTotalPrice(nextLines),
   });
   formApi.updateSchema(useFormSchema(formType.value));
 }
@@ -205,7 +206,7 @@ function clearSourcePurchaseOrder(updateForm = true) {
     formApi.setValues({
       sourcePurchaseOrderId: undefined,
       customerId: undefined,
-      totalAmount: manualLines.reduce((s, l) => s + (l.totalPrice || 0), 0),
+      totalAmount: sumTotalPrice(manualLines),
     });
     formApi.updateSchema(useFormSchema(formType.value));
   }
@@ -223,41 +224,6 @@ function normalizeSourceBeforeSubmit(data: SalesSalesOrderApi.SalesOrder) {
   data.sourcePurchaseOrderIds = sourcePurchaseOrderId
     ? [sourcePurchaseOrderId]
     : [];
-}
-
-function normalizeFormOrderDate(value: any) {
-  if (!value) {
-    return undefined;
-  }
-  if (typeof value === 'string') {
-    return value.slice(0, 10);
-  }
-  if (typeof value === 'number') {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return undefined;
-    }
-    const month = `${date.getMonth() + 1}`.padStart(2, '0');
-    const day = `${date.getDate()}`.padStart(2, '0');
-    return `${date.getFullYear()}-${month}-${day}`;
-  }
-  if (Array.isArray(value) && value.length >= 3) {
-    const [year, month, day] = value.map(Number);
-    if ([year, month, day].some((item) => Number.isNaN(item))) {
-      return undefined;
-    }
-    return `${year}-${`${month}`.padStart(2, '0')}-${`${day}`.padStart(2, '0')}`;
-  }
-  if (typeof value === 'object') {
-    const year = Number(value.year);
-    const month = Number(value.monthValue ?? value.month);
-    const day = Number(value.dayOfMonth ?? value.day);
-    if ([year, month, day].some((item) => Number.isNaN(item))) {
-      return undefined;
-    }
-    return `${year}-${`${month}`.padStart(2, '0')}-${`${day}`.padStart(2, '0')}`;
-  }
-  return undefined;
 }
 
 async function loadDetail(id: number) {
@@ -281,7 +247,7 @@ async function loadDetail(id: number) {
   const formValues = { ...formData.value } as Record<string, any>;
   delete formValues.lines;
   delete formValues.sourcePurchaseOrderIds;
-  const normalizedOrderDate = normalizeFormOrderDate(formValues.orderDate);
+  const normalizedOrderDate = normalizeOrderDate(formValues.orderDate);
   if (normalizedOrderDate) {
     formValues.orderDate = normalizedOrderDate;
   } else {

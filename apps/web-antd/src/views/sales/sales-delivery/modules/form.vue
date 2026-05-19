@@ -24,6 +24,10 @@ import {
   initOrderNumber,
   SALES_ORDER_TYPE,
 } from '../../composables/useOrderNumber';
+import {
+  sumLineAmount,
+  toCurrentUnitFloor,
+} from '../../common/normalizers';
 import { useFormSchema } from '../data';
 import AttachmentFileModal from './attachment-file-modal.vue';
 import DeliveryNotePreviewModal from './delivery-note-preview-modal.vue';
@@ -49,13 +53,6 @@ const canPreviewDeliveryNote = computed(
     formData.value?.status === 1 ||
     (formData.value?.orderType === 2 && formData.value?.status === 2),
 );
-
-function toCurrentUnitFloor(baseQuantity: number, unitConversion: number) {
-  if (unitConversion <= 0) {
-    return Math.floor(baseQuantity);
-  }
-  return Math.floor(baseQuantity / unitConversion);
-}
 
 const getTitle = computed(() =>
   formType.value === 'create'
@@ -112,22 +109,17 @@ const handleUpdateLines = (
   } else {
     formData.value = { lines } as SalesSalesDeliveryApi.SalesDelivery;
   }
-  const totalAmount = lines.reduce(
-    (s, l) => s + (l.outQty || 0) * (l.unitPrice || 0),
-    0,
-  );
+  const totalAmount = sumLineAmount(lines, (line) => line.outQty, (line) => line.unitPrice);
   formApi.setValues({ lines, totalAmount });
 };
 
 function calculateTotalAmount(
   lines: SalesSalesDeliveryApi.SalesDeliveryLine[],
 ) {
-  return lines.reduce(
-    (sum, line) =>
-      sum +
-      Number(line.unitQuantity ?? line.outQty ?? 0) *
-        Number(line.unitPrice ?? 0),
-    0,
+  return sumLineAmount(
+    lines,
+    (line) => line.unitQuantity ?? line.outQty,
+    (line) => line.unitPrice,
   );
 }
 
@@ -332,7 +324,7 @@ const [Modal, modalApi] = useVbenModal({
       ...new Set(
         (data.lines ?? [])
           .map((line) => line.sourceSalesOrderId)
-          .filter(Boolean),
+          .filter((id): id is number => typeof id === 'number'),
       ),
     ];
     data.salesOrderId =

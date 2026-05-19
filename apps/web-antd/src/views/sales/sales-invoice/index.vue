@@ -17,6 +17,7 @@ import {
 import { $t } from '#/locales';
 
 import {
+  getInvoiceRedStatusTag,
   getInvoiceStatusTag,
   getInvoiceTypeTag,
   useGridColumns,
@@ -206,7 +207,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               type: 'link',
               danger: true,
               auth: ['sales:invoice:approve'],
-              ifShow: () => row.status === 1,
+              ifShow: () => row.status === 1 && row.redStatus !== 2,
               popConfirm: {
                 title: `确认冲红发票 ${row.orderNo} 吗？`,
                 confirm: handleVoid.bind(null, row),
@@ -235,6 +236,11 @@ const [Grid, gridApi] = useVbenVxeGrid({
       <template #status="{ row }">
         <Tag :color="getInvoiceStatusTag(row.status).color">
           {{ getInvoiceStatusTag(row.status).label }}
+        </Tag>
+      </template>
+      <template #redStatus="{ row }">
+        <Tag :color="getInvoiceRedStatusTag(row.redStatus).color">
+          {{ getInvoiceRedStatusTag(row.redStatus).label }}
         </Tag>
       </template>
     </Grid>

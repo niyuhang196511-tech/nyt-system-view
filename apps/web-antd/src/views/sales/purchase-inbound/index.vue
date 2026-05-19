@@ -11,11 +11,9 @@ import {
   approvePurchaseInbound,
   cancelApprovePurchaseInbound,
   deletePurchaseInbound,
-  getPurchaseInbound,
   getPurchaseInboundPage,
 } from '#/api/sales/purchase-inbound';
 import { $t } from '#/locales';
-import { exportPurchaseInboundDocx } from '#/utils/docx/purchase-inbound';
 
 import { getStatusTag, useGridColumns, useGridFormSchema } from './data';
 import Form from './modules/form.vue';
@@ -75,16 +73,6 @@ async function handleApprove(row: SalesPurchaseInboundApi.PurchaseInbound) {
     await approvePurchaseInbound(row.id!);
     message.success('审核成功');
     handleRefresh();
-  } finally {
-    hide();
-  }
-}
-
-async function handleExportDocx(row: SalesPurchaseInboundApi.PurchaseInbound) {
-  const hide = message.loading({ content: '正在生成文档...', duration: 0 });
-  try {
-    const detail = await getPurchaseInbound(row.id!);
-    await exportPurchaseInboundDocx(detail);
   } finally {
     hide();
   }
