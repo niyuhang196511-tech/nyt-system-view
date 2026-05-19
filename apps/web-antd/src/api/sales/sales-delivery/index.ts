@@ -52,6 +52,7 @@ export namespace SalesSalesDeliveryApi {
     orderDate: string;
     orderNumber?: string;
     orderNo?: string;
+    orderType?: number;
     customerId: number;
     customerName?: string;
     salesmanId?: number;
@@ -205,6 +206,18 @@ function normalizeDate(value: any): string | undefined {
 function normalizeLine(
   line: Record<string, any>,
 ): SalesSalesDeliveryApi.SalesDeliveryLine {
+  const toOptionalBoolean = (value: any) => {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    if (value === 1 || value === '1') {
+      return true;
+    }
+    if (value === 0 || value === '0') {
+      return false;
+    }
+    return undefined;
+  };
   return {
     ...line,
     sourceLineId: line.sourceLineId ?? line.sourceSalesOrderLineId,
@@ -234,25 +247,13 @@ function normalizeLine(
     regExpiryDate:
       normalizeDate(line.regExpiryDate) ??
       normalizeDate(line.registrationExpiryDate),
-    qtyMatch:
-      typeof line.qtyMatch === 'boolean'
-        ? line.qtyMatch
-        : line.quantityMatch === 1,
+    qtyMatch: toOptionalBoolean(line.qtyMatch ?? line.quantityMatch),
     quantityMatchDesc: line.quantityMatchDesc,
-    packagingMatch:
-      typeof line.packagingMatch === 'boolean'
-        ? line.packagingMatch
-        : line.packageMatch === 1,
+    packagingMatch: toOptionalBoolean(line.packagingMatch ?? line.packageMatch),
     packageMatchDesc: line.packageMatchDesc,
-    expiryMatch:
-      typeof line.expiryMatch === 'boolean'
-        ? line.expiryMatch
-        : line.validityMatch === 1,
+    expiryMatch: toOptionalBoolean(line.expiryMatch ?? line.validityMatch),
     validityMatchDesc: line.validityMatchDesc,
-    transportMatch:
-      typeof line.transportMatch === 'boolean'
-        ? line.transportMatch
-        : line.transportMatch === 1,
+    transportMatch: toOptionalBoolean(line.transportMatch),
     transportMatchDesc: line.transportMatchDesc,
   } as SalesSalesDeliveryApi.SalesDeliveryLine;
 }

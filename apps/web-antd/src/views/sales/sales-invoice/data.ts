@@ -2,13 +2,15 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
-import {
-  INVOICE_TYPE_OPTIONS,
-  STATUS_OPTIONS,
-} from '#/views/sales/common/constants';
+import { INVOICE_TYPE_OPTIONS } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
 
 /** 获取合作公司列表 (供客户下拉) */
+const INVOICE_STATUS_OPTIONS = [
+  { label: '待审核', value: 0 },
+  { label: '审核通过', value: 1 },
+  { label: '冲红', value: 2 },
+];
 
 /** 列表搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
@@ -39,7 +41,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '状态',
       component: 'Select',
       componentProps: {
-        options: STATUS_OPTIONS,
+        options: INVOICE_STATUS_OPTIONS,
         placeholder: '请选择状态',
         allowClear: true,
       },
@@ -77,7 +79,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       title: '状态',
       width: 100,
       formatter: ({ cellValue }) =>
-        STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+        INVOICE_STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
     },
     {
       title: '操作',

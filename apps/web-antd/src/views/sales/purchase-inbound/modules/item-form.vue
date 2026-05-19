@@ -57,6 +57,7 @@ interface Props {
   sourceLocked?: boolean;
   sourceType?: number;
   supplierId?: number;
+  returnReadonly?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -66,6 +67,7 @@ const props = withDefaults(defineProps<Props>(), {
   sourceLocked: false,
   sourceType: 1,
   supplierId: undefined,
+  returnReadonly: false,
 });
 
 const emit = defineEmits(['update:lines']);
@@ -642,7 +644,9 @@ function handleAdd() {
 }
 
 function canUploadLineFile(row: LineRow) {
-  return Boolean(row.productId && row.modelId && row.batchNo);
+  return Boolean(
+    !props.returnReadonly && row.productId && row.modelId && row.batchNo,
+  );
 }
 
 async function handleLineFileChange(row: LineRow) {

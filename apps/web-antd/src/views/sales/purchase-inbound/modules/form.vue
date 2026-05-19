@@ -460,6 +460,7 @@ const [Modal, modalApi] = useVbenModal({
           :disabled="formType === 'detail'"
           :supplier-id="currentSupplierId"
           :source-locked="hasSourceSalesDelivery"
+          :return-readonly="formData?.orderType === 2"
           @update:lines="handleUpdateLines"
         />
       </template>

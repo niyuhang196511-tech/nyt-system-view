@@ -185,13 +185,13 @@ const [Grid, gridApi] = useVbenVxeGrid({
                 confirm: handleCancelApprove.bind(null, row),
               },
             },
-            {
-              label: '导出Word',
-              type: 'link',
-              auth: ['sales:purchase-inbound:query'],
-              ifShow: () => !isReturnRow(row),
-              onClick: handleExportDocx.bind(null, row),
-            },
+            // {
+            //   label: '导出Word',
+            //   type: 'link',
+            //   auth: ['sales:purchase-inbound:query'],
+            //   ifShow: () => !isReturnRow(row),
+            //   onClick: handleExportDocx.bind(null, row),
+            // },
             {
               label: $t('common.delete'),
               ifShow: () => row.status === 0 && !isReturnRow(row),

@@ -4,6 +4,7 @@ import type { SalesPurchaseReturnApi } from '#/api/sales/purchase-return';
 import { computed, ref, watch } from 'vue';
 
 import {
+  Alert,
   Button,
   Empty,
   Input,
@@ -45,7 +46,7 @@ const orders = ref<SalesPurchaseReturnApi.AvailableInboundOrder[]>([]);
 const selectedSupplierId = ref<number>();
 const selectedOrder = ref<SalesPurchaseReturnApi.AvailableInboundOrder>();
 const selectedLineKeys = ref<number[]>([]);
-const LINE_TABLE_SCROLL_X = 860;
+const LINE_TABLE_SCROLL_X = 1030;
 const LINE_TABLE_SCROLL_Y = 'max(180px, calc(100vh - 560px))';
 
 const suppliers = computed(() => {
@@ -99,15 +100,26 @@ const pagedOrders = computed(() => {
   const start = (pageNo.value - 1) * pageSize.value;
   return filteredOrders.value.slice(start, start + pageSize.value);
 });
+function getSelectableLineCount(
+  lines: SalesPurchaseReturnApi.AvailableInboundLine[] = [],
+) {
+  return getSelectableLineKeys(lines).length;
+}
 const selectedLines = computed(() => {
   const keySet = new Set(selectedLineKeys.value);
-  return (selectedOrder.value?.lines ?? []).filter((line) =>
-    keySet.has(line.inboundLineId),
+  return (selectedOrder.value?.lines ?? []).filter(
+    (line) => isLineSelectable(line) && keySet.has(line.inboundLineId),
   );
 });
+const selectedDisabledLines = computed(() =>
+  (selectedOrder.value?.lines ?? []).filter((line) => !isLineSelectable(line)),
+);
 const rowSelection = computed(() => ({
   selectedRowKeys: selectedLineKeys.value,
   onChange: handleSelectionChange,
+  getCheckboxProps: (record: SalesPurchaseReturnApi.AvailableInboundLine) => ({
+    disabled: !isLineSelectable(record),
+  }),
 }));
 
 const lineColumns = [
@@ -134,6 +146,13 @@ const lineColumns = [
   },
   {
     align: 'center' as const,
+    dataIndex: 'sourceSaleDeliveryOrderNumber',
+    ellipsis: true,
+    title: '来源销货单',
+    width: 170,
+  },
+  {
+    align: 'center' as const,
     dataIndex: 'quantity',
     title: '入库数量',
     width: 110,
@@ -151,6 +170,19 @@ const lineColumns = [
     width: 100,
   },
 ];
+
+function isLineSelectable(line: SalesPurchaseReturnApi.AvailableInboundLine) {
+  return line.selectable !== false && !line.disabledReason;
+}
+
+function getSelectableLineKeys(
+  lines: SalesPurchaseReturnApi.AvailableInboundLine[] = [],
+) {
+  return lines
+    .filter((line) => isLineSelectable(line))
+    .map((line) => line.inboundLineId)
+    .filter((key): key is number => typeof key === 'number');
+}
 
 async function loadOrders() {
   loading.value = true;
@@ -185,9 +217,7 @@ function selectOrder(order: SalesPurchaseReturnApi.AvailableInboundOrder) {
   detailLoading.value = true;
   try {
     selectedOrder.value = order;
-    selectedLineKeys.value = (order.lines ?? []).map(
-      (line) => line.inboundLineId,
-    );
+    selectedLineKeys.value = getSelectableLineKeys(order.lines);
   } finally {
     detailLoading.value = false;
   }
@@ -217,8 +247,12 @@ function confirm() {
     message.warning('请选择采购入库');
     return;
   }
+  selectedLineKeys.value = selectedLineKeys.value.filter((key) =>
+    getSelectableLineKeys(selectedOrder.value?.lines).includes(key),
+  );
   if (selectedLines.value.length === 0) {
-    message.warning('请选择要退货的明细');
+    const disabledLine = selectedDisabledLines.value[0];
+    message.warning(disabledLine?.disabledReason || '请选择要退货的明细');
     return;
   }
   emit('confirm', selectedOrder.value, selectedLines.value);
@@ -226,7 +260,12 @@ function confirm() {
 }
 
 function handleSelectionChange(keys: Array<number | string>) {
-  selectedLineKeys.value = keys.map(Number);
+  const selectableKeys = new Set(
+    getSelectableLineKeys(selectedOrder.value?.lines),
+  );
+  selectedLineKeys.value = keys
+    .map(Number)
+    .filter((key) => selectableKeys.has(key));
 }
 
 watch(
@@ -343,7 +382,7 @@ watch(
                     {{ order.inboundOrderDate || '-' }}
                   </span>
                   <span class="text-xs text-slate-500">
-                    可退明细：{{ order.lines?.length ?? 0 }}
+                    可选明细：{{ getSelectableLineCount(order.lines) }}
                   </span>
                 </div>
               </div>
@@ -384,12 +423,20 @@ watch(
                 </div>
               </div>
               <div>
-                <div class="text-xs text-slate-500">可退明细</div>
+                <div class="text-xs text-slate-500">可选明细</div>
                 <div class="font-medium text-slate-800">
-                  {{ selectedOrder.lines?.length ?? 0 }}
+                  {{ getSelectableLineCount(selectedOrder.lines) }}
                 </div>
               </div>
             </div>
+            <Alert
+              v-if="selectedDisabledLines.length > 0"
+              class="mt-3 text-left"
+              show-icon
+              type="warning"
+              :message="selectedDisabledLines[0]?.disabledReason"
+              :description="`该采购入库来源自销货单：${selectedDisabledLines[0]?.sourceSaleDeliveryOrderNumber || '-'}，已开票后不能选择采购退货。`"
+            />
           </template>
           <span v-else class="text-sm text-slate-500">
             请选择左侧合作企业后再选择采购入库
@@ -409,7 +456,30 @@ watch(
             size="small"
             table-layout="fixed"
             :scroll="{ x: LINE_TABLE_SCROLL_X, y: LINE_TABLE_SCROLL_Y }"
-          />
+          >
+            <template #bodyCell="{ column, record }">
+              <template
+                v-if="column.dataIndex === 'sourceSaleDeliveryOrderNumber'"
+              >
+                <span>{{ record.sourceSaleDeliveryOrderNumber || '-' }}</span>
+              </template>
+              <template v-if="column.dataIndex === 'availableQuantity'">
+                <span
+                  :class="
+                    record.selectable === false
+                      ? 'text-amber-600'
+                      : 'text-slate-700'
+                  "
+                >
+                  {{
+                    record.selectable === false
+                      ? record.disabledReason || '不可选择'
+                      : record.availableQuantity
+                  }}
+                </span>
+              </template>
+            </template>
+          </Table>
         </Spin>
       </div>
     </div>

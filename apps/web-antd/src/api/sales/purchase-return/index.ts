@@ -8,6 +8,9 @@ export namespace SalesPurchaseReturnApi {
     inboundOrderNumber?: string;
     inboundOrderDate?: string;
     inboundLineId: number;
+    sourceSaleDeliveryId?: number;
+    sourceSaleDeliveryOrderNumber?: string;
+    sourceSaleDeliveryOrderDate?: string;
     productId?: number;
     productName?: string;
     modelId?: number;
@@ -17,7 +20,12 @@ export namespace SalesPurchaseReturnApi {
     availableQuantity?: number;
     unitId?: number;
     unitName?: string;
+    unitConversion?: number;
+    unitQuantity?: number;
+    baseQuantity?: number;
     unitPrice?: number;
+    selectable?: boolean;
+    disabledReason?: string;
   }
 
   export interface AvailableInboundOrder {
@@ -190,12 +198,6 @@ export function deletePurchaseReturn(id: number) {
 
 export function approvePurchaseReturn(id: number) {
   return requestClient.put('/sales/purchase-return/approve', null, {
-    params: { id },
-  });
-}
-
-export function cancelApprovePurchaseReturn(id: number) {
-  return requestClient.put('/sales/purchase-return/cancel-approve', null, {
     params: { id },
   });
 }

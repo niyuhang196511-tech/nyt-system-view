@@ -2,14 +2,20 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
+import { STATUS_OPTIONS } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
 
-import {
-  STATUS_OPTIONS,
-} from '#/views/sales/common/constants';
+export const SALES_RETURN_TYPE = {
+  SALES_DELIVERY: 1,
+  PURCHASE_RETURN: 2,
+} as const;
+
+const RETURN_TYPE_OPTIONS = [
+  { label: '销货单退货', value: SALES_RETURN_TYPE.SALES_DELIVERY },
+  { label: '采购退货单退货', value: SALES_RETURN_TYPE.PURCHASE_RETURN },
+];
 
 /** 获取合作公司列表 (供客户下拉) */
-
 
 /** 列表搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
@@ -54,6 +60,14 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
     { type: 'checkbox', width: 50, fixed: 'left' },
     { field: 'orderNo', title: '单据编号', width: 180, fixed: 'left' },
     { field: 'customerName', title: '客户', minWidth: 150 },
+    {
+      field: 'returnType',
+      title: '来源类型',
+      width: 130,
+      formatter: ({ cellValue }) =>
+        RETURN_TYPE_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+    },
+    { field: 'sourceOrderNumber', title: '来源单据', minWidth: 180 },
     {
       field: 'orderDate',
       title: '退货日期',
@@ -109,16 +123,24 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
-      fieldName: 'sourceSaleDeliveryId',
-      label: '来源销货单',
-      component: 'Select',
-      componentProps: {
-        options: [],
-        placeholder: '请选择来源销货单',
-        class: 'w-full',
-        showSearch: true,
-        allowClear: true,
-      },
+      fieldName: 'returnType',
+      component: 'Input',
+      dependencies: { triggerFields: [''], show: () => false },
+    },
+    {
+      fieldName: 'sourceOrderId',
+      component: 'Input',
+      dependencies: { triggerFields: [''], show: () => false },
+    },
+    {
+      fieldName: 'sourceOrderNumber',
+      component: 'Input',
+      dependencies: { triggerFields: [''], show: () => false },
+    },
+    {
+      fieldName: 'sourceOrderDate',
+      component: 'Input',
+      dependencies: { triggerFields: [''], show: () => false },
     },
     {
       fieldName: 'customerId',
@@ -135,6 +157,10 @@ export function useFormSchema(): VbenFormSchema[] {
         },
       },
       rules: 'required',
+      dependencies: {
+        triggerFields: ['customerId'],
+        componentProps: () => ({ disabled: true }),
+      },
     },
     {
       fieldName: 'remark',

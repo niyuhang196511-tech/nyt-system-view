@@ -9,6 +9,7 @@ import { message } from 'ant-design-vue';
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
   approveSalesReturn,
+  cancelApproveSalesReturn,
   deleteSalesReturn,
   getSalesReturnPage,
 } from '#/api/sales/sales-return';
@@ -67,6 +68,18 @@ async function handleApprove(row: SalesSalesReturnApi.SalesReturn) {
   try {
     await approveSalesReturn(row.id!);
     message.success('审核成功');
+    handleRefresh();
+  } finally {
+    hide();
+  }
+}
+
+/** 取消审核销售退货 */
+async function handleCancelApprove(row: SalesSalesReturnApi.SalesReturn) {
+  const hide = message.loading({ content: '取消审核中...', duration: 0 });
+  try {
+    await cancelApproveSalesReturn(row.id!);
+    message.success('取消审核成功');
     handleRefresh();
   } finally {
     hide();
@@ -149,6 +162,16 @@ const [Grid, gridApi] = useVbenVxeGrid({
               popConfirm: {
                 title: `确认审核退货单 ${row.orderNo} 吗？`,
                 confirm: handleApprove.bind(null, row),
+              },
+            },
+            {
+              label: '取消审核',
+              type: 'link',
+              auth: ['sales:sales-return:cancel-approve'],
+              ifShow: () => row.status === 1,
+              popConfirm: {
+                title: `确认取消审核退货单 ${row.orderNo} 吗？`,
+                confirm: handleCancelApprove.bind(null, row),
               },
             },
             {

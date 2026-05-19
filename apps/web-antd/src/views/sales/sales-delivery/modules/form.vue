@@ -44,6 +44,11 @@ const sourceSalesOrderSummary = ref<SalesSalesDeliveryApi.SourceSalesOrder[]>(
 );
 
 const router = useRouter();
+const canPreviewDeliveryNote = computed(
+  () =>
+    formData.value?.status === 1 ||
+    (formData.value?.orderType === 2 && formData.value?.status === 2),
+);
 
 function toCurrentUnitFloor(baseQuantity: number, unitConversion: number) {
   if (unitConversion <= 0) {
@@ -483,11 +488,16 @@ const [Modal, modalApi] = useVbenModal({
             }}
           </Tag>
         </div>
-        <div v-if="formData?.status === 1" class="flex flex-wrap gap-2">
-          <Button @click="togglePaymentStatus">
+        <div v-if="canPreviewDeliveryNote" class="flex flex-wrap gap-2">
+          <Button v-if="formData?.status === 1" @click="togglePaymentStatus">
             {{ formData?.paymentStatus === 1 ? '标记未付款' : '标记已付款' }}
           </Button>
-          <Button @click="attachmentModalOpen = true">打印随货文件</Button>
+          <Button
+            v-if="formData?.status === 1"
+            @click="attachmentModalOpen = true"
+          >
+            打印随货文件
+          </Button>
           <Button type="primary" @click="deliveryNotePreviewOpen = true">
             随货单预览
           </Button>

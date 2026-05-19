@@ -44,6 +44,10 @@ export namespace SalesPurchaseInboundApi {
     quantity?: number;
     availableQuantity?: number;
     unitId?: number;
+    unitName?: string;
+    unitConversion?: number;
+    unitQuantity?: number;
+    baseQuantity?: number;
     unitPrice?: number;
   }
 

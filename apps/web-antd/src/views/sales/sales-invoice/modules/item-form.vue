@@ -191,7 +191,7 @@ defineExpose({ validate });
 
     <template #voidStatus="{ row }">
       <Tag
-        v-if="props.invoiceStatus === 1"
+        v-if="props.invoiceStatus === 1 || props.invoiceStatus === 2"
         :color="row.isVoided ? 'red' : 'green'"
       >
         {{ row.isVoided ? '已冲红' : '未冲红' }}
