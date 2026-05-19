@@ -5,7 +5,7 @@ import { nextTick, ref, watch } from 'vue';
 
 import { Input, InputNumber, Tag } from 'ant-design-vue';
 
-import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
+import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { voidSalesInvoiceLine } from '#/api/sales/sales-invoice';
 
 import { useFormItemColumns } from '../data';
@@ -208,6 +208,7 @@ defineExpose({ validate });
                 {
                   label: '冲红',
                   type: 'link',
+                  icon: 'lucide:rotate-ccw',
                   danger: true,
                   popConfirm: {
                     title: '确认冲红该行吗？',
@@ -220,6 +221,7 @@ defineExpose({ validate });
                   label: '删除',
                   type: 'link',
                   danger: true,
+                  icon: ACTION_ICON.DELETE,
                   popConfirm: {
                     title: '确认删除该行吗？',
                     confirm: handleDelete.bind(null, row),

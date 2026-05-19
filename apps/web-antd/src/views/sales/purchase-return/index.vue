@@ -4,7 +4,7 @@ import type { SalesPurchaseReturnApi } from '#/api/sales/purchase-return';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { message, Tag } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
@@ -14,7 +14,7 @@ import {
 } from '#/api/sales/purchase-return';
 import { $t } from '#/locales';
 
-import { useGridColumns, useGridFormSchema } from './data';
+import { getStatusTag, useGridColumns, useGridFormSchema } from './data';
 import Form from './modules/form.vue';
 
 /** 销售模块采购退货列表 */
@@ -39,7 +39,13 @@ function handleEdit(row: SalesPurchaseReturnApi.PurchaseReturn) {
 }
 
 function handleDetail(row: SalesPurchaseReturnApi.PurchaseReturn) {
-  formModalApi.setData({ type: 'detail', id: row.id }).open();
+  formModalApi
+    .setData({
+      type: 'detail',
+      id: row.id,
+      searchValues: currentSearchValues,
+    })
+    .open();
 }
 
 async function handleDelete(id: number) {
@@ -67,6 +73,8 @@ async function handleApprove(row: SalesPurchaseReturnApi.PurchaseReturn) {
   }
 }
 
+let currentSearchValues: Record<string, any> = {};
+
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
     schema: useGridFormSchema(),
@@ -80,6 +88,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
+          currentSearchValues = { ...formValues };
           return await getPurchaseReturnPage({
             pageNo: page.currentPage,
             pageSize: page.pageSize,
@@ -138,6 +147,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             {
               label: '审核',
               type: 'link',
+              icon: 'lucide:badge-check',
               auth: ['sales:purchase-return:approve'],
               ifShow: () => row.status === 0,
               popConfirm: {
@@ -145,6 +155,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
                 confirm: handleApprove.bind(null, row),
               },
             },
+          ]"
+          :drop-down-actions="[
             {
               label: $t('common.delete'),
               type: 'link',
@@ -158,6 +170,11 @@ const [Grid, gridApi] = useVbenVxeGrid({
             },
           ]"
         />
+      </template>
+      <template #status="{ row }">
+        <Tag :color="getStatusTag(row.status).color">
+          {{ getStatusTag(row.status).label }}
+        </Tag>
       </template>
     </Grid>
   </Page>

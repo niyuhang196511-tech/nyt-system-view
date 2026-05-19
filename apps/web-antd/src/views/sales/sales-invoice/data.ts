@@ -2,7 +2,12 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
-import { INVOICE_TYPE_OPTIONS } from '#/views/sales/common/constants';
+import {
+  getOptionLabel,
+  INVOICE_TYPE_OPTIONS,
+  INVOICE_TYPE_TAG_COLORS,
+  STATUS_TAG_COLORS,
+} from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
 
 /** 获取合作公司列表 (供客户下拉) */
@@ -20,6 +25,12 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '发票编号',
       component: 'Input',
       componentProps: { placeholder: '请输入发票编号', allowClear: true },
+    },
+    {
+      fieldName: 'modelName',
+      label: '型号',
+      component: 'Input',
+      componentProps: { placeholder: '请输入型号', allowClear: true },
     },
     {
       fieldName: 'customerId',
@@ -65,8 +76,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       field: 'invoiceType',
       title: '开票类型',
       width: 100,
-      formatter: ({ cellValue }) =>
-        INVOICE_TYPE_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'invoiceType' },
     },
     {
       field: 'totalAmount',
@@ -78,8 +88,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       field: 'status',
       title: '状态',
       width: 100,
-      formatter: ({ cellValue }) =>
-        INVOICE_STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'status' },
     },
     {
       title: '操作',
@@ -88,6 +97,20 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       slots: { default: 'actions' },
     },
   ]);
+}
+
+export function getInvoiceTypeTag(value?: number) {
+  return {
+    color: INVOICE_TYPE_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(INVOICE_TYPE_OPTIONS, value),
+  };
+}
+
+export function getInvoiceStatusTag(value?: number) {
+  return {
+    color: STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(INVOICE_STATUS_OPTIONS, value),
+  };
 }
 
 /** 弹窗表单字段 */

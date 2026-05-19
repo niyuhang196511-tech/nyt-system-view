@@ -157,8 +157,14 @@ export namespace SalesPurchaseInboundApi {
   export interface PurchaseInboundPageParam extends PageParam {
     orderNumber?: string;
     orderNo?: string;
+    modelName?: string;
     status?: number;
     supplierId?: number;
+  }
+
+  export interface AdjacentPurchaseInbound {
+    previousId?: number;
+    nextId?: number;
   }
 }
 
@@ -319,6 +325,22 @@ export async function getPurchaseInbound(id: number) {
     },
   );
   return normalizeOrder(result);
+}
+
+export function getPurchaseInboundAdjacent(
+  id: number,
+  params: SalesPurchaseInboundApi.PurchaseInboundPageParam,
+) {
+  return requestClient.get<SalesPurchaseInboundApi.AdjacentPurchaseInbound>(
+    '/sales/purchase-inbound/adjacent',
+    {
+      params: {
+        ...params,
+        id,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
+  );
 }
 
 export function createPurchaseInbound(

@@ -12,6 +12,7 @@ import { useVbenForm } from '#/adapter/form';
 import {
   createPurchaseReturn,
   getPurchaseReturn,
+  getPurchaseReturnAdjacent,
   updatePurchaseReturn,
 } from '#/api/sales/purchase-return';
 import { $t } from '#/locales';
@@ -32,6 +33,8 @@ const itemFormRef = ref<InstanceType<typeof PurchaseReturnItemForm>>();
 const sourcePickerOpen = ref(false);
 const sourceInboundSummary =
   ref<SalesPurchaseReturnApi.AvailableInboundOrder>();
+const searchValues = ref<Record<string, any>>({});
+const adjacent = ref<{ nextId?: number; previousId?: number }>({});
 
 const router = useRouter();
 
@@ -140,6 +143,40 @@ function handleSourceInboundConfirm(
   handleUpdateLines(nextLines);
 }
 
+async function loadDetail(id: number) {
+  formData.value = await getPurchaseReturn(id);
+  const firstLine = formData.value?.lines?.[0];
+  if (firstLine?.inboundId || firstLine?.inboundLineId) {
+    sourceInboundSummary.value = {
+      inboundId: Number(firstLine.inboundId || 0),
+      inboundOrderNumber: firstLine.inboundOrderNumber,
+      inboundOrderDate: firstLine.inboundOrderDate,
+      supplierId: formData.value?.supplierId,
+      supplierName: formData.value?.supplierName,
+      lines: [],
+    };
+  } else {
+    sourceInboundSummary.value = undefined;
+  }
+  await formApi.setValues(formData.value);
+  if (formType.value === 'detail') {
+    adjacent.value = await getPurchaseReturnAdjacent(
+      id,
+      searchValues.value as any,
+    );
+  }
+}
+
+async function navigateDetail(id?: number) {
+  if (!id) return;
+  modalApi.lock();
+  try {
+    await loadDetail(id);
+  } finally {
+    modalApi.unlock();
+  }
+}
+
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
     const { valid } = await formApi.validate();
@@ -174,10 +211,17 @@ const [Modal, modalApi] = useVbenModal({
     if (!isOpen) {
       formData.value = undefined;
       sourceInboundSummary.value = undefined;
+      adjacent.value = {};
+      searchValues.value = {};
       return;
     }
-    const data = modalApi.getData<{ id?: number; type: string }>();
+    const data = modalApi.getData<{
+      id?: number;
+      searchValues?: Record<string, any>;
+      type: string;
+    }>();
     formType.value = data.type;
+    searchValues.value = data.searchValues ?? {};
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       const today = getCurrentOrderDate();
@@ -191,19 +235,7 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     try {
-      formData.value = await getPurchaseReturn(data.id);
-      const firstLine = formData.value?.lines?.[0];
-      if (firstLine?.inboundId || firstLine?.inboundLineId) {
-        sourceInboundSummary.value = {
-          inboundId: Number(firstLine.inboundId || 0),
-          inboundOrderNumber: firstLine.inboundOrderNumber,
-          inboundOrderDate: firstLine.inboundOrderDate,
-          supplierId: formData.value?.supplierId,
-          supplierName: formData.value?.supplierName,
-          lines: [],
-        };
-      }
-      await formApi.setValues(formData.value);
+      await loadDetail(data.id);
     } finally {
       modalApi.unlock();
     }
@@ -257,5 +289,21 @@ const [Modal, modalApi] = useVbenModal({
       :current-return-id="formData?.id"
       @confirm="handleSourceInboundConfirm"
     />
+    <template v-if="formType === 'detail'" #footer>
+      <div class="flex w-full flex-wrap items-center gap-2">
+        <Button
+          :disabled="!adjacent.previousId"
+          @click="navigateDetail(adjacent.previousId)"
+        >
+          上一条
+        </Button>
+        <Button
+          :disabled="!adjacent.nextId"
+          @click="navigateDetail(adjacent.nextId)"
+        >
+          下一条
+        </Button>
+      </div>
+    </template>
   </Modal>
 </template>

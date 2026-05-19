@@ -4,7 +4,7 @@ import type { SalesPurchaseInboundApi } from '#/api/sales/purchase-inbound';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { message, Tag } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
@@ -17,7 +17,7 @@ import {
 import { $t } from '#/locales';
 import { exportPurchaseInboundDocx } from '#/utils/docx/purchase-inbound';
 
-import { useGridColumns, useGridFormSchema } from './data';
+import { getStatusTag, useGridColumns, useGridFormSchema } from './data';
 import Form from './modules/form.vue';
 
 /** 销售模块采购入库列表 */
@@ -42,7 +42,13 @@ function handleEdit(row: SalesPurchaseInboundApi.PurchaseInbound) {
 }
 
 function handleDetail(row: SalesPurchaseInboundApi.PurchaseInbound) {
-  formModalApi.setData({ type: 'detail', id: row.id }).open();
+  formModalApi
+    .setData({
+      type: 'detail',
+      id: row.id,
+      searchValues: currentSearchValues,
+    })
+    .open();
 }
 
 function isReturnRow(row: SalesPurchaseInboundApi.PurchaseInbound) {
@@ -97,6 +103,8 @@ async function handleCancelApprove(
   }
 }
 
+let currentSearchValues: Record<string, any> = {};
+
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
     schema: useGridFormSchema(),
@@ -110,6 +118,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
+          currentSearchValues = { ...formValues };
           return await getPurchaseInboundPage({
             pageNo: page.currentPage,
             pageSize: page.pageSize,
@@ -168,6 +177,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             {
               label: '审核',
               type: 'link',
+              icon: 'lucide:badge-check',
               auth: ['sales:purchase-inbound:approve'],
               ifShow: () => row.status === 0 && !isReturnRow(row),
               popConfirm: {
@@ -175,6 +185,15 @@ const [Grid, gridApi] = useVbenVxeGrid({
                 confirm: handleApprove.bind(null, row),
               },
             },
+            // {
+            //   label: '导出Word',
+            //   type: 'link',
+            //   auth: ['sales:purchase-inbound:query'],
+            //   ifShow: () => !isReturnRow(row),
+            //   onClick: handleExportDocx.bind(null, row),
+            // },
+          ]"
+          :drop-down-actions="[
             {
               label: '取消审核',
               type: 'link',
@@ -185,15 +204,11 @@ const [Grid, gridApi] = useVbenVxeGrid({
                 confirm: handleCancelApprove.bind(null, row),
               },
             },
-            // {
-            //   label: '导出Word',
-            //   type: 'link',
-            //   auth: ['sales:purchase-inbound:query'],
-            //   ifShow: () => !isReturnRow(row),
-            //   onClick: handleExportDocx.bind(null, row),
-            // },
             {
               label: $t('common.delete'),
+              type: 'link',
+              danger: true,
+              auth: ['sales:purchase-inbound:delete'],
               ifShow: () => row.status === 0 && !isReturnRow(row),
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.orderNo]),
@@ -202,6 +217,11 @@ const [Grid, gridApi] = useVbenVxeGrid({
             },
           ]"
         />
+      </template>
+      <template #status="{ row }">
+        <Tag :color="getStatusTag(row.status).color">
+          {{ getStatusTag(row.status).label }}
+        </Tag>
       </template>
     </Grid>
   </Page>

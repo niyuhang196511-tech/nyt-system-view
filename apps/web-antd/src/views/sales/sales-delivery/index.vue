@@ -4,7 +4,7 @@ import type { SalesSalesDeliveryApi } from '#/api/sales/sales-delivery';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { message, Tag } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
@@ -17,7 +17,14 @@ import {
 import { $t } from '#/locales';
 import { exportSalesDeliveryDocx } from '#/utils/docx/sales-delivery';
 
-import { useGridColumns, useGridFormSchema } from './data';
+import {
+  getInvoiceStatusTag,
+  getPaymentStatusTag,
+  getPreviewTag,
+  getStatusTag,
+  useGridColumns,
+  useGridFormSchema,
+} from './data';
 import Form from './modules/form.vue';
 
 /** 销售模块销货单列表 */
@@ -176,21 +183,12 @@ let currentSearchValues: Record<string, any> = {};
             {
               label: '审核',
               type: 'link',
+              icon: 'lucide:badge-check',
               auth: ['sales:delivery:approve', 'sales:sales-delivery:approve'],
               ifShow: () => row.status === 0,
               popConfirm: {
                 title: `确认审核单据 ${row.orderNo} 吗？`,
                 confirm: handleApprove.bind(null, row),
-              },
-            },
-            {
-              label: '取消审核',
-              type: 'link',
-              auth: ['sales:delivery:approve', 'sales:sales-delivery:approve'],
-              ifShow: () => row.status === 1,
-              popConfirm: {
-                title: `确认取消审核单据 ${row.orderNo} 吗？`,
-                confirm: handleCancelApprove.bind(null, row),
               },
             },
             // {
@@ -203,8 +201,22 @@ let currentSearchValues: Record<string, any> = {};
             //   ],
             //   onClick: handleExportDocx.bind(null, row),
             // },
+          ]"
+          :drop-down-actions="[
+            {
+              label: '取消审核',
+              type: 'link',
+              auth: ['sales:delivery:approve', 'sales:sales-delivery:approve'],
+              ifShow: () => row.status === 1,
+              popConfirm: {
+                title: `确认取消审核单据 ${row.orderNo} 吗？`,
+                confirm: handleCancelApprove.bind(null, row),
+              },
+            },
             {
               label: $t('common.delete'),
+              type: 'link',
+              danger: true,
               auth: ['sales:delivery:delete', 'sales:sales-delivery:delete'],
               ifShow: () => row.status === 0,
               popConfirm: {
@@ -214,6 +226,26 @@ let currentSearchValues: Record<string, any> = {};
             },
           ]"
         />
+      </template>
+      <template #status="{ row }">
+        <Tag :color="getStatusTag(row.status).color">
+          {{ getStatusTag(row.status).label }}
+        </Tag>
+      </template>
+      <template #paymentStatus="{ row }">
+        <Tag :color="getPaymentStatusTag(row.paymentStatus).color">
+          {{ getPaymentStatusTag(row.paymentStatus).label }}
+        </Tag>
+      </template>
+      <template #invoiceStatus="{ row }">
+        <Tag :color="getInvoiceStatusTag(row.invoiceStatus).color">
+          {{ getInvoiceStatusTag(row.invoiceStatus).label }}
+        </Tag>
+      </template>
+      <template #deliveryNotePreviewed="{ row }">
+        <Tag :color="getPreviewTag(row.deliveryNotePreviewed).color">
+          {{ getPreviewTag(row.deliveryNotePreviewed).label }}
+        </Tag>
       </template>
     </Grid>
   </Page>

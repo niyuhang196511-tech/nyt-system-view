@@ -83,8 +83,14 @@ export namespace SalesPurchaseReturnApi {
   export interface PurchaseReturnPageParam extends PageParam {
     orderNumber?: string;
     orderNo?: string;
+    modelName?: string;
     status?: number;
     supplierId?: number;
+  }
+
+  export interface AdjacentPurchaseReturn {
+    previousId?: number;
+    nextId?: number;
   }
 }
 
@@ -173,6 +179,22 @@ export async function getPurchaseReturn(id: number) {
     },
   );
   return normalizeOrder(result);
+}
+
+export function getPurchaseReturnAdjacent(
+  id: number,
+  params: SalesPurchaseReturnApi.PurchaseReturnPageParam,
+) {
+  return requestClient.get<SalesPurchaseReturnApi.AdjacentPurchaseReturn>(
+    '/sales/purchase-return/adjacent',
+    {
+      params: {
+        ...params,
+        id,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
+  );
 }
 
 export function createPurchaseReturn(

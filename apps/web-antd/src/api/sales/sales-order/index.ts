@@ -47,8 +47,14 @@ export namespace SalesSalesOrderApi {
   export interface SalesOrderPageParam extends PageParam {
     orderNumber?: string;
     orderNo?: string;
+    modelName?: string;
     status?: number;
     customerId?: number;
+  }
+
+  export interface AdjacentOrder {
+    previousId?: number;
+    nextId?: number;
   }
 
   export interface SourcePurchaseOrderLine {
@@ -243,6 +249,22 @@ export async function getSalesOrder(id: number) {
     },
   );
   return normalizeOrder(result);
+}
+
+export function getSalesOrderAdjacent(
+  id: number,
+  params: SalesSalesOrderApi.SalesOrderPageParam,
+) {
+  return requestClient.get<SalesSalesOrderApi.AdjacentOrder>(
+    '/sales/sales-order/adjacent',
+    {
+      params: {
+        ...params,
+        id,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
+  );
 }
 
 export async function getSourcePurchaseOrderPage(

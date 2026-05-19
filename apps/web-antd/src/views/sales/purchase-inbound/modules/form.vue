@@ -12,6 +12,7 @@ import { useVbenForm } from '#/adapter/form';
 import {
   createPurchaseInbound,
   getPurchaseInbound,
+  getPurchaseInboundAdjacent,
   updatePurchaseInbound,
 } from '#/api/sales/purchase-inbound';
 import { $t } from '#/locales';
@@ -36,6 +37,8 @@ const sourceSalesDeliverySummary =
   ref<SalesPurchaseInboundApi.SourceSalesDelivery>();
 const sourcePickerOpen = ref(false);
 const initializingForm = ref(false);
+const searchValues = ref<Record<string, any>>({});
+const adjacent = ref<{ nextId?: number; previousId?: number }>({});
 
 const router = useRouter();
 const sourceType = ref(1);
@@ -290,6 +293,56 @@ async function clearSourceSalesDelivery(updateForm = true) {
   }
 }
 
+async function loadDetail(id: number) {
+  formData.value = await getPurchaseInbound(id);
+  lineRows.value = [...(formData.value?.lines ?? [])];
+  currentSupplierId.value = formData.value?.supplierId;
+  if (formData.value && !formData.value.sourceType) {
+    formData.value.sourceType = 1;
+  }
+  sourceType.value = Number(formData.value?.sourceType || 1);
+  importedSourceSalesDeliveryId.value =
+    formData.value?.sourceSaleDeliveryId ?? formData.value?.saleDeliveryId;
+  if (importedSourceSalesDeliveryId.value) {
+    sourceSalesDeliverySummary.value = {
+      id: importedSourceSalesDeliveryId.value,
+      orderNumber:
+        formData.value?.lines?.find(
+          (line) => line.sourceSaleDeliveryOrderNumber,
+        )?.sourceSaleDeliveryOrderNumber ??
+        String(importedSourceSalesDeliveryId.value),
+      orderDate: formData.value?.lines?.find(
+        (line) => line.sourceSaleDeliveryOrderDate,
+      )?.sourceSaleDeliveryOrderDate,
+      customerId: formData.value?.supplierId,
+      customerName: formData.value?.supplierName,
+    };
+  } else {
+    sourceSalesDeliverySummary.value = undefined;
+  }
+  initializingForm.value = true;
+  await formApi.setValues(formData.value);
+  const itemFormInstance = await waitItemFormReady();
+  await itemFormInstance?.importSourceLines(lineRows.value);
+  initializingForm.value = false;
+  if (formType.value === 'detail') {
+    adjacent.value = await getPurchaseInboundAdjacent(
+      id,
+      searchValues.value as any,
+    );
+  }
+}
+
+async function navigateDetail(id?: number) {
+  if (!id) return;
+  modalApi.lock();
+  try {
+    await loadDetail(id);
+  } finally {
+    modalApi.unlock();
+  }
+}
+
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
     const { valid } = await formApi.validate();
@@ -359,10 +412,17 @@ const [Modal, modalApi] = useVbenModal({
       currentSupplierId.value = undefined;
       importedSourceSalesDeliveryId.value = undefined;
       sourceSalesDeliverySummary.value = undefined;
+      adjacent.value = {};
+      searchValues.value = {};
       return;
     }
-    const data = modalApi.getData<{ id?: number; type: string }>();
+    const data = modalApi.getData<{
+      id?: number;
+      searchValues?: Record<string, any>;
+      type: string;
+    }>();
     formType.value = data.type;
+    searchValues.value = data.searchValues ?? {};
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       const today = getCurrentOrderDate();
@@ -377,35 +437,7 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     try {
-      formData.value = await getPurchaseInbound(data.id);
-      lineRows.value = [...(formData.value?.lines ?? [])];
-      currentSupplierId.value = formData.value?.supplierId;
-      if (formData.value && !formData.value.sourceType) {
-        formData.value.sourceType = 1;
-      }
-      sourceType.value = Number(formData.value?.sourceType || 1);
-      importedSourceSalesDeliveryId.value =
-        formData.value?.sourceSaleDeliveryId ?? formData.value?.saleDeliveryId;
-      if (importedSourceSalesDeliveryId.value) {
-        sourceSalesDeliverySummary.value = {
-          id: importedSourceSalesDeliveryId.value,
-          orderNumber:
-            formData.value?.lines?.find(
-              (line) => line.sourceSaleDeliveryOrderNumber,
-            )?.sourceSaleDeliveryOrderNumber ??
-            String(importedSourceSalesDeliveryId.value),
-          orderDate: formData.value?.lines?.find(
-            (line) => line.sourceSaleDeliveryOrderDate,
-          )?.sourceSaleDeliveryOrderDate,
-          customerId: formData.value?.supplierId,
-          customerName: formData.value?.supplierName,
-        };
-      }
-      initializingForm.value = true;
-      await formApi.setValues(formData.value);
-      const itemFormInstance = await waitItemFormReady();
-      await itemFormInstance?.importSourceLines(lineRows.value);
-      initializingForm.value = false;
+      await loadDetail(data.id);
     } finally {
       initializingForm.value = false;
       modalApi.unlock();
@@ -470,5 +502,21 @@ const [Modal, modalApi] = useVbenModal({
       :current-inbound-id="formData?.id"
       @confirm="handleSourceSalesDeliveryConfirm"
     />
+    <template v-if="formType === 'detail'" #footer>
+      <div class="flex w-full flex-wrap items-center gap-2">
+        <Button
+          :disabled="!adjacent.previousId"
+          @click="navigateDetail(adjacent.previousId)"
+        >
+          上一条
+        </Button>
+        <Button
+          :disabled="!adjacent.nextId"
+          @click="navigateDetail(adjacent.nextId)"
+        >
+          下一条
+        </Button>
+      </div>
+    </template>
   </Modal>
 </template>

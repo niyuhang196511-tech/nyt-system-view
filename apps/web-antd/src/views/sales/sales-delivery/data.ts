@@ -2,7 +2,12 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
-import { STATUS_OPTIONS } from '#/views/sales/common/constants';
+import {
+  getOptionLabel,
+  PREVIEW_TAG_COLORS,
+  STATUS_OPTIONS,
+  STATUS_TAG_COLORS,
+} from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
 
 export const PAYMENT_STATUS_OPTIONS = [
@@ -14,6 +19,16 @@ export const INVOICE_STATUS_OPTIONS = [
   { label: '未开票', value: 0 },
   { label: '已开票', value: 1 },
 ];
+
+export const PAYMENT_STATUS_TAG_COLORS: Record<number, string> = {
+  0: 'warning',
+  1: 'success',
+};
+
+export const INVOICE_STATUS_TAG_COLORS: Record<number, string> = {
+  0: 'default',
+  1: 'success',
+};
 
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -98,28 +113,25 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       field: 'status',
       title: '状态',
       width: 100,
-      formatter: ({ cellValue }) =>
-        STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'status' },
     },
     {
       field: 'paymentStatus',
       title: '付款状态',
       width: 100,
-      formatter: ({ cellValue }) =>
-        PAYMENT_STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'paymentStatus' },
     },
     {
       field: 'invoiceStatus',
       title: '开票状态',
       width: 100,
-      formatter: ({ cellValue }) =>
-        INVOICE_STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'invoiceStatus' },
     },
     {
       field: 'deliveryNotePreviewed',
       title: '随货单预览',
       width: 120,
-      formatter: ({ cellValue }) => (cellValue ? '已预览' : '未预览'),
+      slots: { default: 'deliveryNotePreviewed' },
     },
     {
       title: '操作',
@@ -128,6 +140,36 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       slots: { default: 'actions' },
     },
   ]);
+}
+
+export function getStatusTag(value?: number) {
+  return {
+    color: STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(STATUS_OPTIONS, value),
+  };
+}
+
+export function getPaymentStatusTag(value?: number) {
+  return {
+    color: PAYMENT_STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(PAYMENT_STATUS_OPTIONS, value),
+  };
+}
+
+export function getInvoiceStatusTag(value?: number) {
+  return {
+    color: INVOICE_STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(INVOICE_STATUS_OPTIONS, value),
+  };
+}
+
+export function getPreviewTag(value?: boolean) {
+  return {
+    color: value
+      ? PREVIEW_TAG_COLORS.previewed
+      : PREVIEW_TAG_COLORS.unpreviewed,
+    label: value ? '已预览' : '未预览',
+  };
 }
 
 export function useFormSchema(): VbenFormSchema[] {

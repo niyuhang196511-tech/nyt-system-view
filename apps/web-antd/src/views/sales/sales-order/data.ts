@@ -3,9 +3,13 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
 import {
+  getOptionLabel,
   INVOICE_TYPE_OPTIONS,
+  INVOICE_TYPE_TAG_COLORS,
   PAYMENT_METHOD_OPTIONS,
+  PAYMENT_METHOD_TAG_COLORS,
   STATUS_OPTIONS,
+  STATUS_TAG_COLORS,
 } from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
 
@@ -16,6 +20,12 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '订单编号',
       component: 'Input',
       componentProps: { placeholder: '请输入订单编号', allowClear: true },
+    },
+    {
+      fieldName: 'modelName',
+      label: '型号',
+      component: 'Input',
+      componentProps: { placeholder: '请输入型号', allowClear: true },
     },
     {
       fieldName: 'customerId',
@@ -60,15 +70,13 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       field: 'paymentMethod',
       title: '付款方式',
       width: 110,
-      formatter: ({ cellValue }) =>
-        PAYMENT_METHOD_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'paymentMethod' },
     },
     {
       field: 'invoiceType',
       title: '开票类型',
       width: 100,
-      formatter: ({ cellValue }) =>
-        INVOICE_TYPE_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'invoiceType' },
     },
     {
       field: 'totalAmount',
@@ -80,8 +88,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       field: 'status',
       title: '状态',
       width: 100,
-      formatter: ({ cellValue }) =>
-        STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'status' },
     },
     {
       title: '操作',
@@ -90,6 +97,27 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       slots: { default: 'actions' },
     },
   ]);
+}
+
+export function getPaymentMethodTag(value?: number) {
+  return {
+    color: PAYMENT_METHOD_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(PAYMENT_METHOD_OPTIONS, value),
+  };
+}
+
+export function getInvoiceTypeTag(value?: number) {
+  return {
+    color: INVOICE_TYPE_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(INVOICE_TYPE_OPTIONS, value),
+  };
+}
+
+export function getStatusTag(value?: number) {
+  return {
+    color: STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(STATUS_OPTIONS, value),
+  };
 }
 
 export function useFormSchema(formType = 'create'): VbenFormSchema[] {

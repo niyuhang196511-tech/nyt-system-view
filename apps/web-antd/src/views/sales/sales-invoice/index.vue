@@ -4,7 +4,7 @@ import type { SalesSalesInvoiceApi } from '#/api/sales/sales-invoice';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { message, Tag } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
@@ -16,7 +16,12 @@ import {
 } from '#/api/sales/sales-invoice';
 import { $t } from '#/locales';
 
-import { useGridColumns, useGridFormSchema } from './data';
+import {
+  getInvoiceStatusTag,
+  getInvoiceTypeTag,
+  useGridColumns,
+  useGridFormSchema,
+} from './data';
 import Form from './modules/form.vue';
 
 /** 销售模块销售发票列表 */
@@ -176,6 +181,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             {
               label: '审核',
               type: 'link',
+              icon: 'lucide:badge-check',
               auth: ['sales:invoice:approve'],
               ifShow: () => row.status === 0,
               popConfirm: {
@@ -183,6 +189,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
                 confirm: handleApprove.bind(null, row),
               },
             },
+          ]"
+          :drop-down-actions="[
             {
               label: '取消审核',
               type: 'link',
@@ -208,6 +216,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               label: $t('common.delete'),
               type: 'link',
               danger: true,
+              icon: ACTION_ICON.DELETE,
               auth: ['sales:invoice:delete'],
               ifShow: () => row.status === 0,
               popConfirm: {
@@ -217,6 +226,16 @@ const [Grid, gridApi] = useVbenVxeGrid({
             },
           ]"
         />
+      </template>
+      <template #invoiceType="{ row }">
+        <Tag :color="getInvoiceTypeTag(row.invoiceType).color">
+          {{ getInvoiceTypeTag(row.invoiceType).label }}
+        </Tag>
+      </template>
+      <template #status="{ row }">
+        <Tag :color="getInvoiceStatusTag(row.status).color">
+          {{ getInvoiceStatusTag(row.status).label }}
+        </Tag>
       </template>
     </Grid>
   </Page>

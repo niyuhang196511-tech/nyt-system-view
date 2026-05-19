@@ -52,8 +52,14 @@ export namespace SalesPurchaseOrderApi {
 
   export interface PurchaseOrderPageParam extends PageParam {
     orderNumber?: string;
+    modelName?: string;
     status?: number;
     supplierId?: number;
+  }
+
+  export interface AdjacentPurchaseOrder {
+    previousId?: number;
+    nextId?: number;
   }
 }
 
@@ -78,6 +84,19 @@ export async function getPurchaseOrder(id: number) {
     {
       params: { id },
     },
+  );
+}
+
+/**
+ * 按当前列表筛选条件查询采购订单上下条。
+ */
+export function getPurchaseOrderAdjacent(
+  id: number,
+  params: SalesPurchaseOrderApi.PurchaseOrderPageParam,
+) {
+  return requestClient.get<SalesPurchaseOrderApi.AdjacentPurchaseOrder>(
+    '/sales/purchase-order/adjacent',
+    { params: { ...params, id } },
   );
 }
 

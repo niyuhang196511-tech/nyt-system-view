@@ -5,7 +5,7 @@ import { nextTick, ref, watch } from 'vue';
 
 import { Input, InputNumber } from 'ant-design-vue';
 
-import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
+import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 
 import { useFormItemColumns } from '../data';
 
@@ -193,6 +193,7 @@ defineExpose({ validate });
           {
             label: '删除',
             type: 'link',
+            icon: ACTION_ICON.DELETE,
             danger: true,
             popConfirm: {
               title: '确认删除该行吗？',

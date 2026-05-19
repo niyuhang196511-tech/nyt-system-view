@@ -18,7 +18,7 @@ import {
   Select,
 } from 'ant-design-vue';
 
-import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
+import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { getInventoryListByModel } from '#/api/inventory/inventory';
 import { getRegistrationList } from '#/api/product/product';
 import { updateInboundLineFile } from '#/api/sales/purchase-inbound';
@@ -671,6 +671,7 @@ function getRowActions(row: LineRow): ActionItem[] {
     actions.push({
       label: '删除',
       type: 'link',
+      icon: ACTION_ICON.DELETE,
       danger: true,
       popConfirm: {
         title: '确认删除该行吗？',

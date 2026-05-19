@@ -13,7 +13,9 @@ import {
   Table,
 } from 'ant-design-vue';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { IconifyIcon } from '@vben/icons';
+
+import { ACTION_ICON, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { requestClient } from '#/api/request';
 
 import { useFormItemColumns } from '../data';
@@ -459,8 +461,8 @@ async function confirmBatchSelection() {
   const source = editingRow.value;
   if (!source) return;
   const selectedKeySet = new Set(selectedBatchKeys.value.map(String));
-  const selected = batchRows.value.filter((row) =>
-    selectedKeySet.has(String(row.rowKey)) && row.registrationId,
+  const selected = batchRows.value.filter(
+    (row) => selectedKeySet.has(String(row.rowKey)) && row.registrationId,
   );
   if (selected.length === 0) {
     message.warning('请选择批号并填写数量');
@@ -626,157 +628,162 @@ defineExpose({ importSourceLines, validate });
 <template>
   <div class="w-full">
     <Grid class="w-full">
-    <template #sourceSalesOrderNumber="{ row }">
-      <span>{{ row.sourceSalesOrderNumber || '-' }}</span>
-    </template>
+      <template #sourceSalesOrderNumber="{ row }">
+        <span>{{ row.sourceSalesOrderNumber || '-' }}</span>
+      </template>
 
-    <template #productName="{ row }">
-      <span>{{ row.productName || '-' }}</span>
-    </template>
+      <template #productName="{ row }">
+        <span>{{ row.productName || '-' }}</span>
+      </template>
 
-    <template #modelId="{ row }">
-      <span>{{ row.modelName || '-' }}</span>
-    </template>
+      <template #modelId="{ row }">
+        <span>{{ row.modelName || '-' }}</span>
+      </template>
 
-    <template #batchNo="{ row }">
-      <Button v-if="!disabled" size="small" @click="openBatchModal(row)">
-        {{ row.batchNo || '选择批号' }}
-      </Button>
-      <span v-else>{{ row.batchNo || '-' }}</span>
-    </template>
+      <template #batchNo="{ row }">
+        <Button v-if="!disabled" size="small" @click="openBatchModal(row)">
+          {{ row.batchNo || '选择批号' }}
+        </Button>
+        <span v-else>{{ row.batchNo || '-' }}</span>
+      </template>
 
-    <template #availableQuantity="{ row }">
-      <span>{{
-        row.sourceRemainingQuantity ?? row.availableQuantity ?? '-'
-      }}</span>
-    </template>
+      <template #availableQuantity="{ row }">
+        <span>{{
+          row.sourceRemainingQuantity ?? row.availableQuantity ?? '-'
+        }}</span>
+      </template>
 
-    <template #outQty="{ row }">
-      <span>{{ row.unitQuantity ?? row.outQty ?? '-' }}</span>
-    </template>
+      <template #outQty="{ row }">
+        <span>{{ row.unitQuantity ?? row.outQty ?? '-' }}</span>
+      </template>
 
-    <template #unitPrice="{ row }">
-      <span>{{ row.unitPrice ?? '-' }}</span>
-    </template>
+      <template #unitPrice="{ row }">
+        <span>{{ row.unitPrice ?? '-' }}</span>
+      </template>
 
-    <template #unit="{ row }">
-      <span>{{ row.unitName || row.unit || '-' }}</span>
-    </template>
+      <template #unit="{ row }">
+        <span>{{ row.unitName || row.unit || '-' }}</span>
+      </template>
 
-    <template #productionDate="{ row }">
-      <span>{{ row.productionDate || '-' }}</span>
-    </template>
+      <template #productionDate="{ row }">
+        <span>{{ row.productionDate || '-' }}</span>
+      </template>
 
-    <template #expiryDate="{ row }">
-      <span>{{ row.expiryDate || '-' }}</span>
-    </template>
+      <template #expiryDate="{ row }">
+        <span>{{ row.expiryDate || '-' }}</span>
+      </template>
 
-    <template #manufacturerName="{ row }">
-      <span>{{ row.manufacturerName || '-' }}</span>
-    </template>
+      <template #manufacturerName="{ row }">
+        <span>{{ row.manufacturerName || '-' }}</span>
+      </template>
 
-    <template #registrationNo="{ row }">
-      <span>{{ row.registrationNo || row.regNumber || '-' }}</span>
-    </template>
+      <template #registrationNo="{ row }">
+        <span>{{ row.registrationNo || row.regNumber || '-' }}</span>
+      </template>
 
-    <template #registrationExpiryDate="{ row }">
-      <span>{{ row.registrationExpiryDate || row.regExpiryDate || '-' }}</span>
-    </template>
+      <template #registrationExpiryDate="{ row }">
+        <span>{{
+          row.registrationExpiryDate || row.regExpiryDate || '-'
+        }}</span>
+      </template>
 
-    <template #qtyMatch="{ row }">
-      <div v-if="!disabled" class="flex items-center gap-2">
-        <Radio.Group
-          v-model:value="row.qtyMatch"
-          button-style="solid"
-          size="small"
-          @change="handleMatchChange(row)"
-        >
-          <Radio.Button :value="true">是</Radio.Button>
-          <Radio.Button :value="false">否</Radio.Button>
-        </Radio.Group>
-        <Input
-          v-model:value="(row as any).quantityMatchDesc"
-          placeholder="描述(可选)"
-          @change="notifyChange"
-        />
-      </div>
-      <span v-else>{{ yesNoLabel(row.qtyMatch) }}</span>
-    </template>
-
-    <template #packagingMatch="{ row }">
-      <div v-if="!disabled" class="flex items-center gap-2">
-        <Radio.Group
-          v-model:value="row.packagingMatch"
-          button-style="solid"
-          size="small"
-          @change="handleMatchChange(row)"
-        >
-          <Radio.Button :value="true">是</Radio.Button>
-          <Radio.Button :value="false">否</Radio.Button>
-        </Radio.Group>
-        <Input
-          v-model:value="(row as any).packageMatchDesc"
-          placeholder="描述(可选)"
-          @change="notifyChange"
-        />
-      </div>
-      <span v-else>{{ yesNoLabel(row.packagingMatch) }}</span>
-    </template>
-
-    <template #expiryMatch="{ row }">
-      <div v-if="!disabled" class="flex items-center gap-2">
-        <Radio.Group
-          v-model:value="row.expiryMatch"
-          button-style="solid"
-          size="small"
-          @change="handleMatchChange(row)"
-        >
-          <Radio.Button :value="true">是</Radio.Button>
-          <Radio.Button :value="false">否</Radio.Button>
-        </Radio.Group>
-        <Input
-          v-model:value="(row as any).validityMatchDesc"
-          placeholder="描述(可选)"
-          @change="notifyChange"
-        />
-      </div>
-      <span v-else>{{ yesNoLabel(row.expiryMatch) }}</span>
-    </template>
-
-    <template #transportMatch="{ row }">
-      <div v-if="!disabled" class="flex items-center gap-2">
-        <Radio.Group
-          v-model:value="row.transportMatch"
-          button-style="solid"
-          size="small"
-          @change="handleMatchChange(row)"
-        >
-          <Radio.Button :value="true">是</Radio.Button>
-          <Radio.Button :value="false">否</Radio.Button>
-        </Radio.Group>
-        <Input
-          v-model:value="(row as any).transportMatchDesc"
-          placeholder="描述(可选)"
-          @change="notifyChange"
-        />
-      </div>
-      <span v-else>{{ yesNoLabel(row.transportMatch) }}</span>
-    </template>
-
-    <template #actions="{ row }">
-      <Button v-if="!disabled" danger size="small" @click="handleDelete(row)">
-        删除
-      </Button>
-    </template>
-
-    <template #bottom>
-      <div class="border-border bg-muted mt-2 rounded border p-2">
-        <div class="text-muted-foreground flex justify-between text-sm">
-          <span class="text-foreground font-medium">合计：</span>
-          <span>总金额：{{ totalAmount.toFixed(2) }}</span>
+      <template #qtyMatch="{ row }">
+        <div v-if="!disabled" class="flex items-center gap-2">
+          <Radio.Group
+            v-model:value="row.qtyMatch"
+            button-style="solid"
+            size="small"
+            @change="handleMatchChange(row)"
+          >
+            <Radio.Button :value="true">是</Radio.Button>
+            <Radio.Button :value="false">否</Radio.Button>
+          </Radio.Group>
+          <Input
+            v-model:value="(row as any).quantityMatchDesc"
+            placeholder="描述(可选)"
+            @change="notifyChange"
+          />
         </div>
-      </div>
-    </template>
+        <span v-else>{{ yesNoLabel(row.qtyMatch) }}</span>
+      </template>
+
+      <template #packagingMatch="{ row }">
+        <div v-if="!disabled" class="flex items-center gap-2">
+          <Radio.Group
+            v-model:value="row.packagingMatch"
+            button-style="solid"
+            size="small"
+            @change="handleMatchChange(row)"
+          >
+            <Radio.Button :value="true">是</Radio.Button>
+            <Radio.Button :value="false">否</Radio.Button>
+          </Radio.Group>
+          <Input
+            v-model:value="(row as any).packageMatchDesc"
+            placeholder="描述(可选)"
+            @change="notifyChange"
+          />
+        </div>
+        <span v-else>{{ yesNoLabel(row.packagingMatch) }}</span>
+      </template>
+
+      <template #expiryMatch="{ row }">
+        <div v-if="!disabled" class="flex items-center gap-2">
+          <Radio.Group
+            v-model:value="row.expiryMatch"
+            button-style="solid"
+            size="small"
+            @change="handleMatchChange(row)"
+          >
+            <Radio.Button :value="true">是</Radio.Button>
+            <Radio.Button :value="false">否</Radio.Button>
+          </Radio.Group>
+          <Input
+            v-model:value="(row as any).validityMatchDesc"
+            placeholder="描述(可选)"
+            @change="notifyChange"
+          />
+        </div>
+        <span v-else>{{ yesNoLabel(row.expiryMatch) }}</span>
+      </template>
+
+      <template #transportMatch="{ row }">
+        <div v-if="!disabled" class="flex items-center gap-2">
+          <Radio.Group
+            v-model:value="row.transportMatch"
+            button-style="solid"
+            size="small"
+            @change="handleMatchChange(row)"
+          >
+            <Radio.Button :value="true">是</Radio.Button>
+            <Radio.Button :value="false">否</Radio.Button>
+          </Radio.Group>
+          <Input
+            v-model:value="(row as any).transportMatchDesc"
+            placeholder="描述(可选)"
+            @change="notifyChange"
+          />
+        </div>
+        <span v-else>{{ yesNoLabel(row.transportMatch) }}</span>
+      </template>
+
+      <template #actions="{ row }">
+        <Button v-if="!disabled" danger size="small" @click="handleDelete(row)">
+          <template #icon>
+            <IconifyIcon :icon="ACTION_ICON.DELETE" />
+          </template>
+          删除
+        </Button>
+      </template>
+
+      <template #bottom>
+        <div class="border-border bg-muted mt-2 rounded border p-2">
+          <div class="text-muted-foreground flex justify-between text-sm">
+            <span class="text-foreground font-medium">合计：</span>
+            <span>总金额：{{ totalAmount.toFixed(2) }}</span>
+          </div>
+        </div>
+      </template>
     </Grid>
 
     <Modal
@@ -786,54 +793,54 @@ defineExpose({ importSourceLines, validate });
       :destroy-on-close="true"
       @ok="confirmBatchSelection"
     >
-    <div
-      v-if="editingRow"
-      class="mb-3 grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm md:grid-cols-4"
-    >
-      <div>
-        <div class="text-xs text-slate-500">来源销售订单</div>
-        <div class="font-medium text-slate-800">
-          {{ editingRow.sourceSalesOrderNumber || '-' }}
+      <div
+        v-if="editingRow"
+        class="mb-3 grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm md:grid-cols-4"
+      >
+        <div>
+          <div class="text-xs text-slate-500">来源销售订单</div>
+          <div class="font-medium text-slate-800">
+            {{ editingRow.sourceSalesOrderNumber || '-' }}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500">产品型号</div>
+          <div class="font-medium text-slate-800">
+            {{ editingRow.modelName || '-' }}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500">型号编码</div>
+          <div class="font-medium text-slate-800">
+            {{ editingRow.modelCode || '-' }}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500">订单需出库数量(当前单位)</div>
+          <div class="font-medium text-slate-800">
+            {{ editingRequiredUnitQuantity }} {{ editingRow.unitName || '' }}
+          </div>
         </div>
       </div>
-      <div>
-        <div class="text-xs text-slate-500">产品型号</div>
-        <div class="font-medium text-slate-800">
-          {{ editingRow.modelName || '-' }}
-        </div>
+      <div class="mb-3">
+        <Input
+          v-model:value="batchKeyword"
+          allow-clear
+          placeholder="输入批号搜索"
+        />
       </div>
-      <div>
-        <div class="text-xs text-slate-500">型号编码</div>
-        <div class="font-medium text-slate-800">
-          {{ editingRow.modelCode || '-' }}
-        </div>
-      </div>
-      <div>
-        <div class="text-xs text-slate-500">订单需出库数量(当前单位)</div>
-        <div class="font-medium text-slate-800">
-          {{ editingRequiredUnitQuantity }} {{ editingRow.unitName || '' }}
-        </div>
-      </div>
-    </div>
-    <div class="mb-3">
-      <Input
-        v-model:value="batchKeyword"
-        allow-clear
-        placeholder="输入批号搜索"
+      <Table
+        :columns="batchColumns"
+        :data-source="filteredBatchRows"
+        :loading="batchLoading"
+        :pagination="false"
+        :row-key="(row) => row.rowKey"
+        :row-selection="batchRowSelection"
+        bordered
+        size="small"
+        table-layout="fixed"
+        :scroll="{ x: 1570, y: 360 }"
       />
-    </div>
-    <Table
-      :columns="batchColumns"
-      :data-source="filteredBatchRows"
-      :loading="batchLoading"
-      :pagination="false"
-      :row-key="(row) => row.rowKey"
-      :row-selection="batchRowSelection"
-      bordered
-      size="small"
-      table-layout="fixed"
-      :scroll="{ x: 1570, y: 360 }"
-    />
     </Modal>
   </div>
 </template>

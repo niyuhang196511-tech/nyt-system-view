@@ -10,7 +10,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 import { InputNumber, message, Select } from 'ant-design-vue';
 
-import { TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
+import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import { requestClient } from '#/api/request';
 
 import ModelPicker from '../../components/model-picker.vue';
@@ -665,6 +665,7 @@ onBeforeUnmount(() => {
             {
               label: '删除',
               type: 'link',
+              icon: ACTION_ICON.DELETE,
               danger: true,
               popConfirm: {
                 title: '确认删除该行吗？',

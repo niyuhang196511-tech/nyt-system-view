@@ -12,6 +12,7 @@ import { useVbenForm } from '#/adapter/form';
 import {
   createSalesOrder,
   getSalesOrder,
+  getSalesOrderAdjacent,
   getSourcePurchaseOrder,
   updateSalesOrder,
 } from '#/api/sales/sales-order';
@@ -35,6 +36,8 @@ const importedSourcePurchaseOrderId = ref<number>();
 const sourcePurchaseOrderSummary =
   ref<SalesSalesOrderApi.SourcePurchaseOrder>();
 const sourcePickerOpen = ref(false);
+const searchValues = ref<Record<string, any>>({});
+const adjacent = ref<{ nextId?: number; previousId?: number }>({});
 
 const router = useRouter();
 
@@ -257,6 +260,49 @@ function normalizeFormOrderDate(value: any) {
   return undefined;
 }
 
+async function loadDetail(id: number) {
+  formData.value = await getSalesOrder(id);
+  currentCustomerId.value = formData.value.customerId;
+  importedSourcePurchaseOrderId.value = formData.value.sourcePurchaseOrderId;
+  sourcePurchaseOrderSummary.value = undefined;
+  if (formData.value.sourcePurchaseOrderId) {
+    sourcePurchaseOrderSummary.value =
+      (await getSourcePurchaseOrder(formData.value.sourcePurchaseOrderId)) ??
+      ({
+        id: formData.value.sourcePurchaseOrderId,
+        orderDate: '',
+        orderNumber: String(formData.value.sourcePurchaseOrderId),
+        supplierId: 0,
+        customerName: formData.value.customerName,
+        status: 1,
+        totalAmount: 0,
+      } as SalesSalesOrderApi.SourcePurchaseOrder);
+  }
+  const formValues = { ...formData.value } as Record<string, any>;
+  delete formValues.lines;
+  delete formValues.sourcePurchaseOrderIds;
+  const normalizedOrderDate = normalizeFormOrderDate(formValues.orderDate);
+  if (normalizedOrderDate) {
+    formValues.orderDate = normalizedOrderDate;
+  } else {
+    delete formValues.orderDate;
+  }
+  await formApi.setValues(formValues);
+  if (formType.value === 'detail') {
+    adjacent.value = await getSalesOrderAdjacent(id, searchValues.value as any);
+  }
+}
+
+async function navigateDetail(id?: number) {
+  if (!id) return;
+  modalApi.lock();
+  try {
+    await loadDetail(id);
+  } finally {
+    modalApi.unlock();
+  }
+}
+
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
     const { valid } = await formApi.validate();
@@ -292,10 +338,17 @@ const [Modal, modalApi] = useVbenModal({
       formData.value = undefined;
       importedSourcePurchaseOrderId.value = undefined;
       sourcePurchaseOrderSummary.value = undefined;
+      adjacent.value = {};
+      searchValues.value = {};
       return;
     }
-    const data = modalApi.getData<{ id?: number; type: string }>();
+    const data = modalApi.getData<{
+      id?: number;
+      searchValues?: Record<string, any>;
+      type: string;
+    }>();
     formType.value = data.type;
+    searchValues.value = data.searchValues ?? {};
     formApi.setDisabled(formType.value === 'detail');
     formApi.updateSchema(useFormSchema(formType.value));
     if (!data.id) {
@@ -310,35 +363,7 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     try {
-      formData.value = await getSalesOrder(data.id);
-      currentCustomerId.value = formData.value.customerId;
-      importedSourcePurchaseOrderId.value =
-        formData.value.sourcePurchaseOrderId;
-      if (formData.value.sourcePurchaseOrderId) {
-        sourcePurchaseOrderSummary.value =
-          (await getSourcePurchaseOrder(
-            formData.value.sourcePurchaseOrderId,
-          )) ??
-          ({
-            id: formData.value.sourcePurchaseOrderId,
-            orderDate: '',
-            orderNumber: String(formData.value.sourcePurchaseOrderId),
-            supplierId: 0,
-            customerName: formData.value.customerName,
-            status: 1,
-            totalAmount: 0,
-          } as SalesSalesOrderApi.SourcePurchaseOrder);
-      }
-      const formValues = { ...formData.value } as Record<string, any>;
-      delete formValues.lines;
-      delete formValues.sourcePurchaseOrderIds;
-      const normalizedOrderDate = normalizeFormOrderDate(formValues.orderDate);
-      if (normalizedOrderDate) {
-        formValues.orderDate = normalizedOrderDate;
-      } else {
-        delete formValues.orderDate;
-      }
-      await formApi.setValues(formValues);
+      await loadDetail(data.id);
     } finally {
       modalApi.unlock();
     }
@@ -399,5 +424,21 @@ const [Modal, modalApi] = useVbenModal({
       v-model:open="sourcePickerOpen"
       @confirm="handleSourcePurchaseOrderConfirm"
     />
+    <template v-if="formType === 'detail'" #footer>
+      <div class="flex w-full flex-wrap items-center gap-2">
+        <Button
+          :disabled="!adjacent.previousId"
+          @click="navigateDetail(adjacent.previousId)"
+        >
+          上一条
+        </Button>
+        <Button
+          :disabled="!adjacent.nextId"
+          @click="navigateDetail(adjacent.nextId)"
+        >
+          下一条
+        </Button>
+      </div>
+    </template>
   </Modal>
 </template>

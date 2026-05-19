@@ -12,6 +12,7 @@ import { useVbenForm } from '#/adapter/form';
 import {
   createSalesReturn,
   getSalesReturn,
+  getSalesReturnAdjacent,
   updateSalesReturn,
 } from '#/api/sales/sales-return';
 import { $t } from '#/locales';
@@ -31,6 +32,8 @@ const formType = ref('');
 const itemFormRef = ref<InstanceType<typeof SalesReturnItemForm>>();
 const sourcePickerOpen = ref(false);
 const sourceOrderSummary = ref<SalesSalesReturnApi.AvailableSourceOrder>();
+const searchValues = ref<Record<string, any>>({});
+const adjacent = ref<{ nextId?: number; previousId?: number }>({});
 
 const router = useRouter();
 
@@ -150,6 +153,36 @@ function handleSourceOrderConfirm(
   handleUpdateLines(nextLines);
 }
 
+async function loadDetail(id: number) {
+  formData.value = await getSalesReturn(id);
+  sourceOrderSummary.value = {
+    returnType: Number(formData.value?.returnType || 0),
+    sourceOrderId: Number(formData.value?.sourceOrderId || 0),
+    sourceOrderNumber: formData.value?.sourceOrderNumber,
+    sourceOrderDate: formData.value?.sourceOrderDate,
+    customerId: formData.value?.customerId,
+    customerName: formData.value?.customerName,
+    lines: [],
+  };
+  await formApi.setValues(formData.value);
+  if (formType.value === 'detail') {
+    adjacent.value = await getSalesReturnAdjacent(
+      id,
+      searchValues.value as any,
+    );
+  }
+}
+
+async function navigateDetail(id?: number) {
+  if (!id) return;
+  modalApi.lock();
+  try {
+    await loadDetail(id);
+  } finally {
+    modalApi.unlock();
+  }
+}
+
 /** 创建或更新销售退货 */
 const [Modal, modalApi] = useVbenModal({
   async onConfirm() {
@@ -192,10 +225,17 @@ const [Modal, modalApi] = useVbenModal({
     if (!isOpen) {
       formData.value = undefined;
       sourceOrderSummary.value = undefined;
+      adjacent.value = {};
+      searchValues.value = {};
       return;
     }
-    const data = modalApi.getData<{ id?: number; type: string }>();
+    const data = modalApi.getData<{
+      id?: number;
+      searchValues?: Record<string, any>;
+      type: string;
+    }>();
     formType.value = data.type;
+    searchValues.value = data.searchValues ?? {};
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       const today = getCurrentOrderDate();
@@ -213,17 +253,7 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     try {
-      formData.value = await getSalesReturn(data.id);
-      sourceOrderSummary.value = {
-        returnType: Number(formData.value?.returnType || 0),
-        sourceOrderId: Number(formData.value?.sourceOrderId || 0),
-        sourceOrderNumber: formData.value?.sourceOrderNumber,
-        sourceOrderDate: formData.value?.sourceOrderDate,
-        customerId: formData.value?.customerId,
-        customerName: formData.value?.customerName,
-        lines: [],
-      };
-      await formApi.setValues(formData.value);
+      await loadDetail(data.id);
     } finally {
       modalApi.unlock();
     }
@@ -277,5 +307,21 @@ const [Modal, modalApi] = useVbenModal({
       :current-return-id="formData?.id"
       @confirm="handleSourceOrderConfirm"
     />
+    <template v-if="formType === 'detail'" #footer>
+      <div class="flex w-full flex-wrap items-center gap-2">
+        <Button
+          :disabled="!adjacent.previousId"
+          @click="navigateDetail(adjacent.previousId)"
+        >
+          上一条
+        </Button>
+        <Button
+          :disabled="!adjacent.nextId"
+          @click="navigateDetail(adjacent.nextId)"
+        >
+          下一条
+        </Button>
+      </div>
+    </template>
   </Modal>
 </template>

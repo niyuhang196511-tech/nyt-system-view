@@ -87,8 +87,14 @@ export namespace SalesSalesReturnApi {
   export interface SalesReturnPageParam extends PageParam {
     orderNumber?: string;
     orderNo?: string;
+    modelName?: string;
     status?: number;
     customerId?: number;
+  }
+
+  export interface AdjacentReturn {
+    previousId?: number;
+    nextId?: number;
   }
 }
 
@@ -184,6 +190,22 @@ export async function getSalesReturn(id: number) {
     },
   );
   return normalizeOrder(result);
+}
+
+export function getSalesReturnAdjacent(
+  id: number,
+  params: SalesSalesReturnApi.SalesReturnPageParam,
+) {
+  return requestClient.get<SalesSalesReturnApi.AdjacentReturn>(
+    '/sales/sales-return/adjacent',
+    {
+      params: {
+        ...params,
+        id,
+        orderNumber: params.orderNumber ?? params.orderNo,
+      },
+    },
+  );
 }
 
 export function createSalesReturn(data: SalesSalesReturnApi.SalesReturn) {

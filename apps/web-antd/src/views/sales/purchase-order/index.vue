@@ -4,7 +4,7 @@ import type { SalesPurchaseOrderApi } from '#/api/sales/purchase-order';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { message, Tag } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
@@ -17,7 +17,13 @@ import {
 import { $t } from '#/locales';
 import { exportPurchaseOrderDocx } from '#/utils/docx/purchase-order';
 
-import { useGridColumns, useGridFormSchema } from './data';
+import {
+  getInvoiceTypeTag,
+  getPaymentMethodTag,
+  getStatusTag,
+  useGridColumns,
+  useGridFormSchema,
+} from './data';
 import Form from './modules/form.vue';
 
 /** 销售模块采购订单列表 */
@@ -47,7 +53,13 @@ function handleEdit(row: SalesPurchaseOrderApi.PurchaseOrder) {
 
 /** 打开采购订单详情弹窗 */
 function handleDetail(row: SalesPurchaseOrderApi.PurchaseOrder) {
-  formModalApi.setData({ type: 'detail', id: row.id }).open();
+  formModalApi
+    .setData({
+      type: 'detail',
+      id: row.id,
+      searchValues: currentSearchValues,
+    })
+    .open();
 }
 
 /** 删除采购订单 */
@@ -100,6 +112,8 @@ async function handleExportDocx(row: SalesPurchaseOrderApi.PurchaseOrder) {
   }
 }
 
+let currentSearchValues: Record<string, any> = {};
+
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
     schema: useGridFormSchema(),
@@ -113,6 +127,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
+          currentSearchValues = { ...formValues };
           return await getPurchaseOrderPage({
             pageNo: page.currentPage,
             pageSize: page.pageSize,
@@ -171,6 +186,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             {
               label: '审核',
               type: 'link',
+              icon: 'lucide:badge-check',
               auth: ['sales:purchase-order:approve'],
               ifShow: () => row.status === 0,
               popConfirm: {
@@ -178,6 +194,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
                 confirm: handleApprove.bind(null, row),
               },
             },
+          ]"
+          :drop-down-actions="[
             {
               label: '取消审核',
               type: 'link',
@@ -207,6 +225,21 @@ const [Grid, gridApi] = useVbenVxeGrid({
             },
           ]"
         />
+      </template>
+      <template #paymentMethod="{ row }">
+        <Tag :color="getPaymentMethodTag(row.paymentMethod).color">
+          {{ getPaymentMethodTag(row.paymentMethod).label }}
+        </Tag>
+      </template>
+      <template #invoiceType="{ row }">
+        <Tag :color="getInvoiceTypeTag(row.invoiceType).color">
+          {{ getInvoiceTypeTag(row.invoiceType).label }}
+        </Tag>
+      </template>
+      <template #status="{ row }">
+        <Tag :color="getStatusTag(row.status).color">
+          {{ getStatusTag(row.status).label }}
+        </Tag>
       </template>
     </Grid>
   </Page>

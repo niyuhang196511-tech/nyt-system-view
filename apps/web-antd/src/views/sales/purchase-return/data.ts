@@ -2,7 +2,11 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { getCooperationList } from '#/api/company/cooperation';
-import { STATUS_OPTIONS } from '#/views/sales/common/constants';
+import {
+  getOptionLabel,
+  STATUS_OPTIONS,
+  STATUS_TAG_COLORS,
+} from '#/views/sales/common/constants';
 import { centerColumns } from '#/views/sales/common/table';
 
 export function useGridFormSchema(): VbenFormSchema[] {
@@ -12,6 +16,12 @@ export function useGridFormSchema(): VbenFormSchema[] {
       label: '单据编号',
       component: 'Input',
       componentProps: { placeholder: '请输入单据编号', allowClear: true },
+    },
+    {
+      fieldName: 'modelName',
+      label: '型号',
+      component: 'Input',
+      componentProps: { placeholder: '请输入型号', allowClear: true },
     },
     {
       fieldName: 'supplierId',
@@ -62,8 +72,7 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       field: 'status',
       title: '状态',
       width: 100,
-      formatter: ({ cellValue }) =>
-        STATUS_OPTIONS.find((o) => o.value === cellValue)?.label ?? '-',
+      slots: { default: 'status' },
     },
     {
       title: '操作',
@@ -72,6 +81,13 @@ export function useGridColumns(): VxeTableGridOptions['columns'] {
       slots: { default: 'actions' },
     },
   ]);
+}
+
+export function getStatusTag(value?: number) {
+  return {
+    color: STATUS_TAG_COLORS[value ?? -1] ?? 'default',
+    label: getOptionLabel(STATUS_OPTIONS, value),
+  };
 }
 
 export function useFormSchema(): VbenFormSchema[] {

@@ -6,12 +6,13 @@ import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { Button, message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import {
   createPurchaseOrder,
   getPurchaseOrder,
+  getPurchaseOrderAdjacent,
   updatePurchaseOrder,
 } from '#/api/sales/purchase-order';
 import { $t } from '#/locales';
@@ -30,6 +31,8 @@ const formType = ref('');
 const currentSupplierId = ref<number>();
 const itemFormRef = ref<InstanceType<typeof PurchaseOrderItemForm>>();
 const originalLineIds = ref<number[]>([]);
+const searchValues = ref<Record<string, any>>({});
+const adjacent = ref<{ nextId?: number; previousId?: number }>({});
 
 const router = useRouter();
 
@@ -103,6 +106,31 @@ const handleUpdateLines = (
   formApi.setValues({ lines, totalAmount });
 };
 
+async function loadDetail(id: number) {
+  formData.value = await getPurchaseOrder(id);
+  originalLineIds.value = (formData.value.lines ?? [])
+    .map((line) => line.id)
+    .filter((lineId): lineId is number => typeof lineId === 'number');
+  currentSupplierId.value = formData.value?.supplierId;
+  await formApi.setValues(formData.value);
+  if (formType.value === 'detail') {
+    adjacent.value = await getPurchaseOrderAdjacent(
+      id,
+      searchValues.value as any,
+    );
+  }
+}
+
+async function navigateDetail(id?: number) {
+  if (!id) return;
+  modalApi.lock();
+  try {
+    await loadDetail(id);
+  } finally {
+    modalApi.unlock();
+  }
+}
+
 /**
  * 采购订单弹窗生命周期与提交处理。
  */
@@ -149,10 +177,17 @@ const [Modal, modalApi] = useVbenModal({
     if (!isOpen) {
       formData.value = undefined;
       originalLineIds.value = [];
+      adjacent.value = {};
+      searchValues.value = {};
       return;
     }
-    const data = modalApi.getData<{ id?: number; type: string }>();
+    const data = modalApi.getData<{
+      id?: number;
+      searchValues?: Record<string, any>;
+      type: string;
+    }>();
     formType.value = data.type;
+    searchValues.value = data.searchValues ?? {};
     formApi.setDisabled(formType.value === 'detail');
     if (!data.id) {
       // 新增时自动生成订单编号
@@ -164,12 +199,7 @@ const [Modal, modalApi] = useVbenModal({
     }
     modalApi.lock();
     try {
-      formData.value = await getPurchaseOrder(data.id);
-      originalLineIds.value = (formData.value.lines ?? [])
-        .map((line) => line.id)
-        .filter((id): id is number => typeof id === 'number');
-      currentSupplierId.value = formData.value?.supplierId;
-      await formApi.setValues(formData.value);
+      await loadDetail(data.id);
     } finally {
       modalApi.unlock();
     }
@@ -194,5 +224,21 @@ const [Modal, modalApi] = useVbenModal({
         />
       </template>
     </Form>
+    <template v-if="formType === 'detail'" #footer>
+      <div class="flex w-full flex-wrap items-center gap-2">
+        <Button
+          :disabled="!adjacent.previousId"
+          @click="navigateDetail(adjacent.previousId)"
+        >
+          上一条
+        </Button>
+        <Button
+          :disabled="!adjacent.nextId"
+          @click="navigateDetail(adjacent.nextId)"
+        >
+          下一条
+        </Button>
+      </div>
+    </template>
   </Modal>
 </template>

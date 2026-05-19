@@ -86,6 +86,7 @@ export namespace SalesSalesInvoiceApi {
   export interface SalesInvoicePageParam extends PageParam {
     orderNumber?: string;
     orderNo?: string;
+    modelName?: string;
     status?: number;
     customerId?: number;
   }
