@@ -138,7 +138,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             auth: ['production:execute:key-process:update'], onClick: () => formModalApi.setData({ id: row.id }).open() },
           { label: $t('common.delete'), type: 'link', danger: true,
             auth: ['production:execute:key-process:delete'],
-            popConfirm: { title: $t('ui.actionMessage.deleteConfirm', [row.processName]), confirm: handleDelete.bind(null, row.id) } },
+            popConfirm: { title: $t('ui.actionMessage.deleteConfirm', [row.processName]), confirm: handleDelete.bind(null, row.id!) } },
         ]" />
       </template>
     </Grid>

@@ -26,7 +26,7 @@ function handleCreate() {
   formModalApi.setData({ type: 'create' }).open();
 }
 
-function handleView(row: ProductionQualityApi.ProductSampling) {
+function handleView(row: ProductSamplingApi.ProductSampling) {
   formModalApi.setData({ type: 'detail', id: row.id }).open();
 }
 

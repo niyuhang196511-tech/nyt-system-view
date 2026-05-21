@@ -52,9 +52,9 @@ export async function exportPurchaseInboundDocx(
       new TableRow({
         children: [
           dataCell(String(idx + 1), AlignmentType.CENTER),
-          dataCell(line.productName),
+          dataCell(line.productName ?? ''),
           dataCell(line.modelName ?? ''),
-          dataCell(line.batchNo),
+          dataCell(line.batchNo ?? ''),
           dataCell(String(line.quantity ?? ''), AlignmentType.RIGHT),
           dataCell(fmtAmount(line.unitPrice), AlignmentType.RIGHT),
           dataCell(
@@ -81,7 +81,7 @@ export async function exportPurchaseInboundDocx(
         },
         children: [
           titleParagraph('采购入库单'),
-          infoParagraph('单据编号', order.orderNo),
+          infoParagraph('单据编号', order.orderNo ?? ''),
           infoParagraph('入库日期', fmtDate(order.orderDate)),
           infoParagraph('供货商', order.supplierName ?? ''),
           infoParagraph('业务员', order.salesmanName ?? ''),

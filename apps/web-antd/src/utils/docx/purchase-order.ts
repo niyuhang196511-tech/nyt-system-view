@@ -55,7 +55,7 @@ export async function exportPurchaseOrderDocx(
           dataCell(line.modelName || ''),
           dataCell(line.modelCode || ''),
           dataCell(String(line.quantity ?? ''), AlignmentType.RIGHT),
-          dataCell(line.unitName || line.unit || ''),
+          dataCell(line.unitName ?? ''),
           dataCell(fmtAmount(line.unitPrice), AlignmentType.RIGHT),
           dataCell(fmtAmount(line.totalPrice), AlignmentType.RIGHT),
         ],

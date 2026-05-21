@@ -130,7 +130,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               ifShow: () => row.status === 0,
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.planNo]),
-                confirm: handleDelete.bind(null, row.id),
+                confirm: handleDelete.bind(null, row.id!),
               },
             },
           ]"

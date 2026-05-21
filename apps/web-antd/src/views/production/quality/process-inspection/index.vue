@@ -31,7 +31,7 @@ function handleCreate() {
   formModalApi.setData({ type: 'create' }).open();
 }
 
-function handleEdit(row: ProductionQualityApi.ProcessInspection) {
+function handleEdit(row: ProcessInspectionApi.ProcessInspection) {
   formModalApi.setData({ type: 'edit', id: row.id }).open();
 }
 
@@ -106,7 +106,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['production:quality:process-inspection:delete'],
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.inspectionNo]),
-                confirm: handleDelete.bind(null, row.id),
+                confirm: handleDelete.bind(null, row.id!),
               },
             },
           ]"

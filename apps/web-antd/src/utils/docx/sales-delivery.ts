@@ -52,9 +52,9 @@ export async function exportSalesDeliveryDocx(
       new TableRow({
         children: [
           dataCell(String(idx + 1), AlignmentType.CENTER),
-          dataCell(line.productName),
+          dataCell(line.productName ?? ''),
           dataCell(line.modelName ?? ''),
-          dataCell(line.batchNo),
+          dataCell(line.batchNo ?? ''),
           dataCell(String(line.outQty ?? ''), AlignmentType.RIGHT),
           dataCell(line.unit ?? ''),
           dataCell(fmtAmount(line.unitPrice), AlignmentType.RIGHT),
@@ -81,7 +81,7 @@ export async function exportSalesDeliveryDocx(
         },
         children: [
           titleParagraph('销货单'),
-          infoParagraph('单据编号', order.orderNo),
+          infoParagraph('单据编号', order.orderNo ?? ''),
           infoParagraph('出库日期', fmtDate(order.orderDate)),
           infoParagraph('客户', order.customerName ?? ''),
           infoParagraph('业务员', order.salesmanName ?? ''),

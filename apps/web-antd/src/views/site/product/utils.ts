@@ -10,6 +10,7 @@ export function productListToVOList(
   return list.map((product) => {
     const productVO: SiteProductAPI.ProductVO = {
       ...product,
+      name: '',
     };
 
     const names: string[] = [];

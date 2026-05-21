@@ -104,7 +104,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               ifShow: () => row.status !== 2,
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.deviceName]),
-                confirm: handleDelete.bind(null, row.id),
+                confirm: handleDelete.bind(null, row.id!),
               },
             },
           ]"

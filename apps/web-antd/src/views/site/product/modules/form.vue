@@ -115,10 +115,10 @@ const [Modal, modalApi] = useVbenModal({
 
     if (data.langs) {
       const zhCNLang = data.langs.find((lang) => lang.lang === 'zh-CN');
-      if (zhCNLang) await zhCNLangInstance.value.setValues(zhCNLang);
+      if (zhCNLang) await zhCNLangInstance.value?.setValues(zhCNLang);
 
       const enUSLang = data.langs.find((lang) => lang.lang === 'en-US');
-      if (enUSLang) await enUSLangInstance.value.setValues(enUSLang);
+      if (enUSLang) await enUSLangInstance.value?.setValues(enUSLang);
     }
   },
 });

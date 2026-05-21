@@ -77,11 +77,11 @@ function handleComplete(row: ProductionPlanApi.ProductionPlan) {
     content: () =>
       h('div', { class: 'flex items-center gap-2' }, [
         h('span', '实际数量：'),
-        h(InputNumber, {
+        h(InputNumber as any, {
           value: completeActualQty.value,
           min: 0,
-          'onUpdate:value': (v: number) => {
-            completeActualQty.value = v;
+          'onUpdate:value': (v: number | null) => {
+            completeActualQty.value = v ?? 0;
           },
         }),
       ]),
@@ -207,7 +207,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               ifShow: () => row.status === 0 || row.status === 3,
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.planNo]),
-                confirm: handleDelete.bind(null, row.id),
+                confirm: handleDelete.bind(null, row.id!),
               },
             },
           ]"

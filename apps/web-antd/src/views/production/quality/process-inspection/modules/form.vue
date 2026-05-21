@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import type { ProcessInspectionApi } from '#/api/production/quality/process-inspection';
 
+import { computed } from 'vue';
+
 import { useVbenModal } from '@vben/common-ui';
 
 import { message } from 'ant-design-vue';
@@ -15,6 +17,12 @@ import {
 import { useFormSchema } from '../data';
 
 const emit = defineEmits(['success']);
+
+const modalTitle = computed(() =>
+  modalApi.getData<{ type: string }>()?.type === 'create'
+    ? '新增过程检验'
+    : '编辑过程检验',
+);
 
 const [Form, formApi] = useVbenForm({
   commonConfig: { componentProps: { class: 'w-full' }, labelWidth: 100 },
@@ -69,13 +77,7 @@ const [Modal, modalApi] = useVbenModal({
 </script>
 
 <template>
-  <Modal
-    :title="
-      modalApi.getData<{ type: string }>()?.type === 'create'
-        ? '新增过程检验'
-        : '编辑过程检验'
-    "
-  >
+  <Modal :title="modalTitle">
     <Form class="mx-3" />
   </Modal>
 </template>

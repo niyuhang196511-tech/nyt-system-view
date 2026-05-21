@@ -195,7 +195,7 @@ export function useGridColumns(): VxeTableGridOptions<CompanyCooperationApi.Coop
     },
     {
       title: '操作',
-      width: 200,
+      width: 250,
       fixed: 'right',
       slots: { default: 'actions' },
     },

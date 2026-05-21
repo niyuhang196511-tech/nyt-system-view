@@ -32,7 +32,7 @@ type LangFormInstance = InstanceType<typeof LangForm>;
 const zhCNFormRef = useTemplateRef<LangFormInstance>('zhCNFormRef');
 const enUSFormRef = useTemplateRef<LangFormInstance>('enUSFormRef');
 
-const formData = ref<SiteProductCategoryAPI.ProductCategory>();
+const formData = ref<SiteNewsCategoryAPI.NewsCategory>();
 const getTitle = computed(() => {
   return formData.value?.id
     ? $t('ui.actionTitle.edit', ['新闻资讯分类'])
@@ -76,7 +76,7 @@ const [Modal, modalApi] = useVbenModal({
 
     // 主表数据
     const data =
-      (await formApi.getValues()) as SiteProductCategoryAPI.ProductCategory;
+      (await formApi.getValues()) as SiteNewsCategoryAPI.NewsCategory;
 
     if (!data.langs) data.langs = [];
     // 子表数据

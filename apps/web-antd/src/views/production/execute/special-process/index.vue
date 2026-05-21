@@ -140,7 +140,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             auth: ['production:execute:special-process:update'], onClick: () => { editId = row.id; formModalApi.setData({ id: row.id }).open(); } },
           { label: $t('common.delete'), type: 'link', danger: true,
             auth: ['production:execute:special-process:delete'],
-            popConfirm: { title: $t('ui.actionMessage.deleteConfirm', ['该洗涤记录']), confirm: handleDelete.bind(null, row.id) } },
+            popConfirm: { title: $t('ui.actionMessage.deleteConfirm', ['该洗涤记录']), confirm: handleDelete.bind(null, row.id!) } },
         ]" />
       </template>
     </Grid>

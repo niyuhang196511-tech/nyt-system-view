@@ -1,11 +1,7 @@
 <script lang="ts" setup>
 import { defineComponent, ref } from 'vue';
 
-import { PlusOutlined } from '@ant-design/icons-vue';
-
-interface Props {
-  [key: string]: any;
-}
+import { PlusOutlined } from '@vben/icons';
 
 const VNodes = defineComponent({
   props: {
@@ -20,13 +16,13 @@ const VNodes = defineComponent({
 });
 
 let index = 0;
-const value = ref();
-const inputRef = ref();
-const name = ref();
+const items = ref<string[]>([]);
+const value = ref<string>();
+const inputRef = ref<HTMLInputElement>();
+const name = ref('');
 
-const addItem = (e) => {
+const addItem = (e: MouseEvent) => {
   e.preventDefault();
-  console.log('addItem');
   items.value.push(name.value || `New item ${(index += 1)}`);
   name.value = '';
   setTimeout(() => {

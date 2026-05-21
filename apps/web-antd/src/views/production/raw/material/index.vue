@@ -106,7 +106,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['production:raw-material:delete'],
               popConfirm: {
                 title: $t('ui.actionMessage.deleteConfirm', [row.materialName]),
-                confirm: handleDelete.bind(null, row.id),
+                confirm: handleDelete.bind(null, row.id!),
               },
             },
           ]"

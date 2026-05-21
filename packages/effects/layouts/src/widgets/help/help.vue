@@ -90,7 +90,7 @@ const [Modal, modalApi] = useVbenModal({
       <div class="mt-2 flex justify-start">
         <p class="w-24 p-2">软件外包:</p>
         <img
-          src="/wx-xingyu.png"
+          src="/logo.webp"
           alt="数舵科技"
           class="cursor-pointer"
           width="80%"

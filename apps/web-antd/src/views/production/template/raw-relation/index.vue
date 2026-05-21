@@ -118,7 +118,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
               auth: ['production:template:raw-relation:delete'],
               popConfirm: {
                 title: `确认删除该关联记录吗？`,
-                confirm: handleDelete.bind(null, row.id),
+                confirm: handleDelete.bind(null, row.id!),
               },
             },
           ]"

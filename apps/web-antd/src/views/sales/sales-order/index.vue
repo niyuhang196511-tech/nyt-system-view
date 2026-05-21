@@ -11,6 +11,9 @@ import {
   approveSalesOrder,
   cancelApproveSalesOrder,
   deleteSalesOrder,
+  generateSalesContract,
+  getSalesContractDownloadUrl,
+  getSalesContractList,
   getSalesOrderPage,
 } from '#/api/sales/sales-order';
 import { $t } from '#/locales';
@@ -89,6 +92,38 @@ async function handleCancelApprove(row: SalesSalesOrderApi.SalesOrder) {
     handleRefresh();
   } finally {
     hide();
+  }
+}
+
+async function handleGenerateContract(row: SalesSalesOrderApi.SalesOrder) {
+  const hide = message.loading({ content: '合同生成中...', duration: 0 });
+  try {
+    const result = await generateSalesContract(row.id!, 'PDF');
+    message.success('合同生成成功');
+    if (result.fileUrl) {
+      window.open(result.fileUrl, '_blank');
+    }
+  } finally {
+    hide();
+  }
+}
+
+async function handleContractRecords(row: SalesSalesOrderApi.SalesOrder) {
+  const records = await getSalesContractList(row.id!);
+  if (!records.length) {
+    message.info('暂无合同记录');
+    return;
+  }
+  const latest = records.find((record) => record.fileUrl) ?? records[0];
+  if (!latest?.id) {
+    message.warning(latest?.errorMessage || '暂无可下载合同');
+    return;
+  }
+  const url = await getSalesContractDownloadUrl(latest.id);
+  if (url) {
+    window.open(url, '_blank');
+  } else {
+    message.warning('暂无可下载合同');
   }
 }
 
@@ -174,8 +209,25 @@ const [Grid, gridApi] = useVbenVxeGrid({
                 confirm: handleApprove.bind(null, row),
               },
             },
+            {
+              label: '生成合同',
+              type: 'link',
+              icon: 'lucide:file-signature',
+              auth: ['sales:sales-order:query'],
+              popConfirm: {
+                title: `确认生成订单 ${row.orderNo} 的销售合同吗？`,
+                confirm: handleGenerateContract.bind(null, row),
+              },
+            },
           ]"
           :drop-down-actions="[
+            {
+              label: '合同记录',
+              type: 'link',
+              icon: 'lucide:files',
+              auth: ['sales:sales-order:query'],
+              onClick: handleContractRecords.bind(null, row),
+            },
             {
               label: '取消审核',
               type: 'link',

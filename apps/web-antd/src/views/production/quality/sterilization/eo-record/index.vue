@@ -3,11 +3,9 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SterilizationApi } from '#/api/production/quality/sterilization';
 
-import { ref } from 'vue';
-
 import { Page, useVbenModal } from '@vben/common-ui';
 
-import { Button, message } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 
 import { ACTION_ICON, TableAction, useVbenVxeGrid } from '#/adapter/vxe-table';
 import {

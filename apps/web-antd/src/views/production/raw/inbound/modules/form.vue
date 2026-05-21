@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import type { ProductionRawPurchaseApi } from '#/api/production/raw-purchase';
 
+import { computed } from 'vue';
+
 import { useVbenModal } from '@vben/common-ui';
 
 import { message } from 'ant-design-vue';
@@ -11,6 +13,12 @@ import { createInbound, getInbound } from '#/api/production/raw-purchase';
 import { useFormSchema } from '../data';
 
 const emit = defineEmits(['success']);
+
+const modalTitle = computed(() =>
+  modalApi.getData<{ type: string }>()?.type === 'create'
+    ? '新增入库单'
+    : '查看入库单',
+);
 
 const [Form, formApi] = useVbenForm({
   commonConfig: { componentProps: { class: 'w-full' }, labelWidth: 100 },
@@ -61,13 +69,7 @@ const [Modal, modalApi] = useVbenModal({
 </script>
 
 <template>
-  <Modal
-    :title="
-      modalApi.getData<{ type: string }>()?.type === 'create'
-        ? '新增入库单'
-        : '查看入库单'
-    "
-  >
+  <Modal :title="modalTitle">
     <Form class="mx-3" />
   </Modal>
 </template>

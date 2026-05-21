@@ -64,6 +64,34 @@ export namespace SalesSalesOrderApi {
     nextId?: number;
   }
 
+  export interface SalesContractResult {
+    contractId?: number;
+    generateRecordId?: number;
+    fileName?: string;
+    fileUrl?: string;
+    status?: number;
+    errorMessage?: string;
+  }
+
+  export interface SalesContractRecord {
+    id: number;
+    salesOrderId: number;
+    salesOrderNo?: string;
+    customerId?: number;
+    customerName?: string;
+    companyId?: number;
+    templateId?: number;
+    versionId?: number;
+    generateRecordId?: number;
+    fileName?: string;
+    fileUrl?: string;
+    outputFormat?: string;
+    status?: number;
+    errorMessage?: string;
+    sealSourceUrl?: string;
+    createTime?: string;
+  }
+
   export interface SourcePurchaseOrderLine {
     id?: number;
     orderId?: number;
@@ -285,6 +313,32 @@ export function cancelApproveSalesOrder(id: number) {
   return requestClient.put('/sales/sales-order/cancel-approve', null, {
     params: { id },
   });
+}
+
+export function generateSalesContract(
+  id: number,
+  outputFormat: 'DOCX' | 'PDF' = 'PDF',
+  preview = false,
+) {
+  return requestClient.post<SalesSalesOrderApi.SalesContractResult>(
+    `/sales/sales-order/${id}/contract/generate`,
+    null,
+    {
+      params: { outputFormat, preview },
+    },
+  );
+}
+
+export function getSalesContractList(id: number) {
+  return requestClient.get<SalesSalesOrderApi.SalesContractRecord[]>(
+    `/sales/sales-order/${id}/contracts`,
+  );
+}
+
+export function getSalesContractDownloadUrl(contractId: number) {
+  return requestClient.get<string>(
+    `/sales/sales-order/contract/${contractId}/download`,
+  );
 }
 
 export function generateSalesOrderNumber(prefix: string, orderDate: string) {
