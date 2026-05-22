@@ -110,7 +110,11 @@ function parseAddressText(rawText: string): ParsedAddress {
   return result;
 }
 
-const [Modal] = useVbenModal({
+const emit = defineEmits<{
+  parsed: [value: ParsedAddress];
+}>();
+
+const [Modal, modalApi] = useVbenModal({
   onConfirm: async () => {
     if (!form.rawText.trim()) {
       message.warning('请输入待解析的地址文本');
@@ -123,7 +127,12 @@ const [Modal] = useVbenModal({
     form.detailAddress = parsed.detailAddress;
     form.contactName = parsed.contactName;
     form.contactPhone = parsed.contactPhone;
+    emit('parsed', parsed);
     message.success('解析完成');
+    const data = modalApi.getData<{ closeOnParsed?: boolean }>();
+    if (data?.closeOnParsed) {
+      await modalApi.close();
+    }
   },
   onOpenChange: async (isOpen) => {
     if (!isOpen) {

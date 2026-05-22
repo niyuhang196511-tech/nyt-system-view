@@ -15,6 +15,7 @@ export namespace CompanyCooperationApi {
     responsibleEmployeeId?: number; // 负责员工ID
     responsibleEmployeeName?: string; // 负责员工名称
     status: CooperationStatus; // 状态
+    contractTerms?: string; // 合同约定项
   }
 
   export interface Company {

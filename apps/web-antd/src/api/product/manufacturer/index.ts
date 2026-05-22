@@ -11,6 +11,7 @@ export namespace ManufacturerApi {
     contactPhone: string;
     businessLicenseUrl?: string;
     licenses?: ManufacturerLicense[];
+    records?: ManufacturerRecord[];
   }
 
   export interface ManufacturerLicense {
@@ -18,6 +19,15 @@ export namespace ManufacturerApi {
     manufacturerId: number;
     licenseNumber: string;
     licenseFileUrl?: string;
+    approvalDate?: string;
+    expiryDate?: string;
+  }
+
+  export interface ManufacturerRecord {
+    id?: number;
+    manufacturerId: number;
+    recordNumber: string;
+    recordFileUrl?: string;
     approvalDate?: string;
     expiryDate?: string;
   }
@@ -88,4 +98,22 @@ export function updateLicense(data: ManufacturerApi.ManufacturerLicense) {
 
 export function deleteLicense(id: number) {
   return requestClient.delete(`/product/manufacturer/license/delete?id=${id}`);
+}
+
+export function getRecordList(manufacturerId: number) {
+  return requestClient.get<ManufacturerApi.ManufacturerRecord[]>(
+    `/product/manufacturer/record/list?manufacturerId=${manufacturerId}`,
+  );
+}
+
+export function createRecord(data: ManufacturerApi.ManufacturerRecord) {
+  return requestClient.post('/product/manufacturer/record/create', data);
+}
+
+export function updateRecord(data: ManufacturerApi.ManufacturerRecord) {
+  return requestClient.put('/product/manufacturer/record/update', data);
+}
+
+export function deleteRecord(id: number) {
+  return requestClient.delete(`/product/manufacturer/record/delete?id=${id}`);
 }

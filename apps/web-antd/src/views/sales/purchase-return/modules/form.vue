@@ -146,18 +146,17 @@ function handleSourceInboundConfirm(
 async function loadDetail(id: number) {
   formData.value = await getPurchaseReturn(id);
   const firstLine = formData.value?.lines?.[0];
-  if (firstLine?.inboundId || firstLine?.inboundLineId) {
-    sourceInboundSummary.value = {
-      inboundId: Number(firstLine.inboundId || 0),
-      inboundOrderNumber: firstLine.inboundOrderNumber,
-      inboundOrderDate: firstLine.inboundOrderDate,
-      supplierId: formData.value?.supplierId,
-      supplierName: formData.value?.supplierName,
-      lines: [],
-    };
-  } else {
-    sourceInboundSummary.value = undefined;
-  }
+  sourceInboundSummary.value =
+    firstLine?.inboundId || firstLine?.inboundLineId
+      ? {
+          inboundId: Number(firstLine.inboundId || 0),
+          inboundOrderNumber: firstLine.inboundOrderNumber,
+          inboundOrderDate: firstLine.inboundOrderDate,
+          supplierId: formData.value?.supplierId,
+          supplierName: formData.value?.supplierName,
+          lines: [],
+        }
+      : undefined;
   await formApi.setValues(formData.value);
   if (formType.value === 'detail') {
     adjacent.value = await getPurchaseReturnAdjacent(

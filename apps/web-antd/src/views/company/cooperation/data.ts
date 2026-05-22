@@ -80,6 +80,15 @@ export function useFormSchema(): VbenFormSchema[] {
         },
       },
     },
+    {
+      fieldName: 'contractTerms',
+      label: '合同约定项',
+      component: 'Textarea',
+      componentProps: {
+        autoSize: { minRows: 4, maxRows: 8 },
+        placeholder: '可按行维护合作约定项；为空时使用本公司默认合同约定项',
+      },
+    },
   ];
 }
 

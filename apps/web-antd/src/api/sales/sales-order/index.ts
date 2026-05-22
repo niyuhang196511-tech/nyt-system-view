@@ -341,6 +341,22 @@ export function getSalesContractDownloadUrl(contractId: number) {
   );
 }
 
+export function getLatestSalesContractDownloadUrl(id: number) {
+  return requestClient.get<string>(`/sales/sales-order/${id}/contract/download`);
+}
+
+export function downloadSalesContractFile(contractId: number) {
+  return requestClient.download(
+    `/sales/sales-order/contract/${contractId}/download-file`,
+  );
+}
+
+export function downloadLatestSalesContractFile(id: number) {
+  return requestClient.download(
+    `/sales/sales-order/${id}/contract/download-file`,
+  );
+}
+
 export function generateSalesOrderNumber(prefix: string, orderDate: string) {
   return requestClient.get<string>('/sales/sales-order/generate-order-number', {
     params: { prefix, orderDate },

@@ -1,6 +1,7 @@
 import type { PageParam, PageResult } from '@vben/request';
 
 import { requestClient } from '#/api/request';
+import type { SalesSalesDeliveryApi } from '#/api/sales/sales-delivery';
 
 export namespace SalesSalesReturnApi {
   export interface AvailableSourceLine {
@@ -249,6 +250,13 @@ export function getAvailablePurchaseReturnOrders(currentReturnId?: number) {
   return requestClient.get<SalesSalesReturnApi.AvailableSourceOrder[]>(
     '/sales/sales-return/available-purchase-return-orders',
     { params: { currentReturnId } },
+  );
+}
+
+export function getSalesReturnPrintPreview(id: number) {
+  return requestClient.get<SalesSalesDeliveryApi.DeliveryNotePreview>(
+    '/sales/sales-return/print-preview',
+    { params: { id } },
   );
 }
 

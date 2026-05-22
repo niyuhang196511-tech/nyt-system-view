@@ -58,7 +58,6 @@ const [Modal, modalApi] = useVbenModal({
         return;
       }
     }
-
     modalApi.lock();
     const data = (await formApi.getValues()) as ProductApi.Product;
     data.registrations = regListInstance

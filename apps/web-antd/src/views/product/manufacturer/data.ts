@@ -96,6 +96,48 @@ export function useLicenseColumns(
   return cols;
 }
 
+/** 备案列表列配置 */
+export function useRecordColumns(
+  disabled: boolean,
+): VxeTableGridOptions['columns'] {
+  const cols: VxeTableGridOptions['columns'] = [
+    { type: 'seq', title: '序号', width: 50, dragSort: !disabled },
+    {
+      field: 'recordNumber',
+      title: '备案编号',
+      minWidth: 150,
+      slots: { default: 'recordNumber' },
+    },
+    {
+      field: 'approvalDate',
+      title: '批准日期',
+      minWidth: 120,
+      slots: { default: 'approvalDate' },
+    },
+    {
+      field: 'expiryDate',
+      title: '到期日期',
+      minWidth: 120,
+      slots: { default: 'expiryDate' },
+    },
+    {
+      field: 'recordFileUrl',
+      title: '备案文件',
+      minWidth: 120,
+      slots: { default: 'recordFileUrl' },
+    },
+  ];
+  if (!disabled) {
+    cols.push({
+      title: '操作',
+      width: 200,
+      fixed: 'right',
+      slots: { default: 'actions' },
+    });
+  }
+  return cols;
+}
+
 /** 列表搜索表单 */
 export function useGridFormSchema(): VbenFormSchema[] {
   return [

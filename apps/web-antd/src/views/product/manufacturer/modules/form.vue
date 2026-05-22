@@ -17,11 +17,14 @@ import { $t } from '#/locales';
 
 import { useFormSchema } from '../data';
 import LicenseList from './license-list.vue';
+import RecordList from './record-list.vue';
 
 const emit = defineEmits(['success']);
 const formType = ref('');
 const licenseListRef = ref<InstanceType<typeof LicenseList>>();
+const recordListRef = ref<InstanceType<typeof RecordList>>();
 const licenses = ref<ManufacturerApi.ManufacturerLicense[]>([]);
+const records = ref<ManufacturerApi.ManufacturerRecord[]>([]);
 
 const getTitle = computed(() =>
   formType.value === 'create'
@@ -50,11 +53,22 @@ const [Modal, modalApi] = useVbenModal({
     const licInstance = Array.isArray(licenseListRef.value)
       ? licenseListRef.value[0]
       : licenseListRef.value;
+    const recordInstance = Array.isArray(recordListRef.value)
+      ? recordListRef.value[0]
+      : recordListRef.value;
     if (licInstance) {
       try {
         licInstance.validate();
       } catch (error: any) {
         message.error(error.message || '许可证信息验证失败');
+        return;
+      }
+    }
+    if (recordInstance) {
+      try {
+        recordInstance.validate();
+      } catch (error: any) {
+        message.error(error.message || '生产备案信息验证失败');
         return;
       }
     }
@@ -68,6 +82,7 @@ const [Modal, modalApi] = useVbenModal({
           : '';
     }
     data.licenses = licInstance ? licInstance.getData() : licenses.value;
+    data.records = recordInstance ? recordInstance.getData() : records.value;
     try {
       await (formType.value === 'create'
         ? createManufacturer(data)
@@ -82,6 +97,7 @@ const [Modal, modalApi] = useVbenModal({
   async onOpenChange(isOpen: boolean) {
     if (!isOpen) {
       licenses.value = [];
+      records.value = [];
       return;
     }
     const data = modalApi.getData<{ id?: number; type: string }>();
@@ -94,6 +110,7 @@ const [Modal, modalApi] = useVbenModal({
       const detail = await getManufacturer(data.id);
       await formApi.setValues(detail);
       licenses.value = detail.licenses ?? [];
+      records.value = detail.records ?? [];
     } finally {
       modalApi.unlock();
     }
@@ -115,6 +132,15 @@ const [Modal, modalApi] = useVbenModal({
         :items="licenses"
         :disabled="formType === 'detail'"
         @update:items="(val) => (licenses = val)"
+      />
+    </div>
+    <div class="mx-3 mb-4">
+      <div class="mb-2 font-medium">备案列表</div>
+      <RecordList
+        ref="recordListRef"
+        :items="records"
+        :disabled="formType === 'detail'"
+        @update:items="(val) => (records = val)"
       />
     </div>
   </Modal>

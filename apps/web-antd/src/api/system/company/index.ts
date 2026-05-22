@@ -11,6 +11,23 @@ export namespace SystemCompanyApi {
     legalPerson: string; // 法人代表
     legalPersonPhone: string; // 法人代表联系电话
     companyAddress: string; // 公司地址
+    deliveryProvince?: string; // 发货地址-省
+    deliveryCity?: string; // 发货地址-市
+    deliveryDistrict?: string; // 发货地址-区/县
+    deliveryDetailAddress?: string; // 发货地址-详细地址
+    deliveryFullAddress?: string; // 发货完整地址
+    warehouseProvince?: string; // 仓库地址-省
+    warehouseCity?: string; // 仓库地址-市
+    warehouseDistrict?: string; // 仓库地址-区/县
+    warehouseDetailAddress?: string; // 仓库地址-详细地址
+    warehouseFullAddress?: string; // 仓库完整地址
+    contractSignProvince?: string; // 合同签订地址-省
+    contractSignCity?: string; // 合同签订地址-市
+    contractSignDistrict?: string; // 合同签订地址-区/县
+    contractSignDetailAddress?: string; // 合同签订地址-详细地址
+    contractSignFullAddress?: string; // 合同签订完整地址
+    outboundDescription?: string; // 出库单说明信息
+    defaultContractTerms?: string; // 默认合同约定项
     landlineNumber: string; // 座机号
     openingBank: string; // 开户行
     openingBankAccount: string; // 开户行账号
@@ -44,6 +61,16 @@ export function createCompany(data: SystemCompanyApi.Company) {
 /** 修改公司信息 */
 export function updateCompany(data: SystemCompanyApi.Company) {
   return requestClient.put('/system/company/update', data);
+}
+
+/** 查询当前公司信息 */
+export function getCurrentCompany() {
+  return requestClient.get<SystemCompanyApi.Company>('/system/company/current');
+}
+
+/** 修改当前公司信息 */
+export function updateCurrentCompany(data: SystemCompanyApi.Company) {
+  return requestClient.put('/system/company/current', data);
 }
 
 /** 删除公司信息 */

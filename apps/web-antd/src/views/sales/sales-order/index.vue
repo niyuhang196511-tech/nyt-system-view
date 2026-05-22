@@ -3,6 +3,7 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SalesSalesOrderApi } from '#/api/sales/sales-order';
 
 import { Page, useVbenModal } from '@vben/common-ui';
+import { downloadFileFromBlobPart } from '@vben/utils';
 
 import { message, Tag } from 'ant-design-vue';
 
@@ -11,9 +12,9 @@ import {
   approveSalesOrder,
   cancelApproveSalesOrder,
   deleteSalesOrder,
+  downloadLatestSalesContractFile,
+  downloadSalesContractFile,
   generateSalesContract,
-  getSalesContractDownloadUrl,
-  getSalesContractList,
   getSalesOrderPage,
 } from '#/api/sales/sales-order';
 import { $t } from '#/locales';
@@ -74,10 +75,10 @@ async function handleDelete(id: number) {
 }
 
 async function handleApprove(row: SalesSalesOrderApi.SalesOrder) {
-  const hide = message.loading({ content: '审核中...', duration: 0 });
+  const hide = message.loading({ content: '审核并生成合同中...', duration: 0 });
   try {
     await approveSalesOrder(row.id!);
-    message.success('审核成功');
+    message.success('审核成功，销售合同已生成');
     handleRefresh();
   } finally {
     hide();
@@ -96,35 +97,28 @@ async function handleCancelApprove(row: SalesSalesOrderApi.SalesOrder) {
 }
 
 async function handleGenerateContract(row: SalesSalesOrderApi.SalesOrder) {
-  const hide = message.loading({ content: '合同生成中...', duration: 0 });
+  const hide = message.loading({ content: '重新生成合同中...', duration: 0 });
   try {
     const result = await generateSalesContract(row.id!, 'PDF');
-    message.success('合同生成成功');
-    if (result.fileUrl) {
-      window.open(result.fileUrl, '_blank');
+    message.success('合同重新生成成功');
+    if (result.contractId) {
+      const file = await downloadSalesContractFile(result.contractId);
+      downloadFileFromBlobPart({
+        fileName: result.fileName || `销售订单-${row.orderNumber || row.orderNo}.pdf`,
+        source: file,
+      });
     }
   } finally {
     hide();
   }
 }
 
-async function handleContractRecords(row: SalesSalesOrderApi.SalesOrder) {
-  const records = await getSalesContractList(row.id!);
-  if (!records.length) {
-    message.info('暂无合同记录');
-    return;
-  }
-  const latest = records.find((record) => record.fileUrl) ?? records[0];
-  if (!latest?.id) {
-    message.warning(latest?.errorMessage || '暂无可下载合同');
-    return;
-  }
-  const url = await getSalesContractDownloadUrl(latest.id);
-  if (url) {
-    window.open(url, '_blank');
-  } else {
-    message.warning('暂无可下载合同');
-  }
+async function handleDownloadContract(row: SalesSalesOrderApi.SalesOrder) {
+  const file = await downloadLatestSalesContractFile(row.id!);
+  downloadFileFromBlobPart({
+    fileName: `销售订单-${row.orderNumber || row.orderNo}.pdf`,
+    source: file,
+  });
 }
 
 let currentSearchValues: Record<string, any> = {};
@@ -210,23 +204,25 @@ const [Grid, gridApi] = useVbenVxeGrid({
               },
             },
             {
-              label: '生成合同',
+              label: '重新生成合同',
               type: 'link',
               icon: 'lucide:file-signature',
               auth: ['sales:sales-order:query'],
+              ifShow: () => row.status === 1,
               popConfirm: {
-                title: `确认生成订单 ${row.orderNo} 的销售合同吗？`,
+                title: `确认重新生成订单 ${row.orderNo} 的销售合同吗？`,
                 confirm: handleGenerateContract.bind(null, row),
               },
             },
           ]"
           :drop-down-actions="[
             {
-              label: '合同记录',
+              label: '下载合同',
               type: 'link',
-              icon: 'lucide:files',
+              icon: ACTION_ICON.DOWNLOAD,
               auth: ['sales:sales-order:query'],
-              onClick: handleContractRecords.bind(null, row),
+              ifShow: () => row.status === 1,
+              onClick: handleDownloadContract.bind(null, row),
             },
             {
               label: '取消审核',

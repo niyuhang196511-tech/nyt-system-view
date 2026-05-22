@@ -3,6 +3,7 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { DocumentSalesContractApi } from '#/api/document/sales-contract';
 
 import { Page, useVbenModal } from '@vben/common-ui';
+import { downloadFileFromBlobPart } from '@vben/utils';
 
 import { message, Tag } from 'ant-design-vue';
 
@@ -32,12 +33,15 @@ async function handleDownload(row: DocumentSalesContractApi.SalesContractRecord)
   if (!row.id) {
     return;
   }
-  const url = await downloadSalesContractRecord(row.id);
-  if (!url) {
+  const file = await downloadSalesContractRecord(row.id);
+  if (!file) {
     message.warning(row.errorMessage || '暂无可下载文件');
     return;
   }
-  window.open(url, '_blank');
+  downloadFileFromBlobPart({
+    fileName: row.fileName || `销售合同-${row.salesOrderNo || row.id}.pdf`,
+    source: file,
+  });
 }
 
 const [Grid] = useVbenVxeGrid({

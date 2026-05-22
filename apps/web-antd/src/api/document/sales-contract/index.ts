@@ -38,7 +38,7 @@ export function getSalesContractRecordPage(
 }
 
 export function downloadSalesContractRecord(id: number) {
-  return requestClient.get<string>('/document/sales-contract/download', {
+  return requestClient.download('/document/sales-contract/download-file', {
     params: { id },
   });
 }

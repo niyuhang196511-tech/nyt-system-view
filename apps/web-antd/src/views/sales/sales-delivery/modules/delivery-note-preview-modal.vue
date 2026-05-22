@@ -243,7 +243,7 @@ async function printWithLodop() {
     }
   });
   const style =
-    '<style>@charset "UTF-8";.print-container{width:740px;font-family:"Microsoft YaHei",sans-serif;font-size:10px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.page{page-break-after:always;position:relative;color:#000}.page .header{text-align:center;font-weight:bold;font-size:1.5em}.page .top{display:flex;flex-wrap:wrap}.page .top .item{width:50%}.page .top .item span{font-weight:bold}.page .float-item{position:absolute;right:25px;top:15px}.page .product{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed}.page .product thead td{height:28px;padding:0 2px;font-weight:bold;line-height:1.2;vertical-align:middle}.page .product tfoot .total{display:flex;justify-content:space-around;align-items:center}.page .product td{border:1px solid #000;word-wrap:break-word;white-space:normal}.page .bottom .information{display:flex}.page .bottom .information .item{flex:1;text-align:center}.page .bottom .information .item .label{font-weight:bold}.page .bottom .desc{word-wrap:break-word;white-space:normal}</style>';
+    '<style>@charset "UTF-8";.print-container{width:740px;font-family:"Microsoft YaHei",sans-serif;font-size:10px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.page{page-break-after:always;position:relative;color:#000}.page .header{text-align:center;font-size:1.5em}.page .top{display:flex;flex-wrap:wrap}.page .top .item{width:50%}.page .top .item span{}.page .float-item{position:absolute;right:25px;top:15px}.page .product{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed}.page .product thead td{height:28px;padding:0 2px;line-height:1.2;vertical-align:middle}.page .product tfoot .total{display:flex;justify-content:space-around;align-items:center}.page .product td{border:1px solid #000;word-wrap:break-word;white-space:normal}.page .bottom .information{display:flex}.page .bottom .information .item{flex:1;text-align:center}.page .bottom .information .item .label{}.page .bottom .desc{word-wrap:break-word;white-space:normal}</style>';
   const printContent = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>销货单-出库单打印</title>${style}</head><body>${cloneContainer.outerHTML}</body></html>`;
   lodop.PRINT_INIT('销货随货单');
   lodop.SET_PRINT_PAGESIZE(1, '210mm', '140mm', '出库单21.5');
@@ -812,7 +812,7 @@ watch(selectedTemplate, () => {
 .print-container {
   width: 740px;
   margin: 0 auto;
-  font-family: 'Microsoft YaHei', sans-serif;
+  font-family: 'SimSun', 'Microsoft YaHei', sans-serif;
   font-size: 10px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -842,7 +842,6 @@ watch(selectedTemplate, () => {
 .header {
   text-align: center;
   font-size: 1.5em;
-  font-weight: bold;
 }
 
 .top {
@@ -864,7 +863,6 @@ watch(selectedTemplate, () => {
 }
 
 .top .item span {
-  font-weight: bold;
 }
 
 .float-item {
@@ -887,7 +885,6 @@ watch(selectedTemplate, () => {
 .product thead td {
   height: 28px;
   padding: 0 2px;
-  font-weight: bold;
   line-height: 1.2;
   vertical-align: middle;
 }
@@ -914,7 +911,6 @@ watch(selectedTemplate, () => {
 }
 
 .bottom .information .item .label {
-  font-weight: bold;
 }
 
 .bottom .desc {

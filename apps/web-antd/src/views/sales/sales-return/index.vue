@@ -2,6 +2,8 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SalesSalesReturnApi } from '#/api/sales/sales-return';
 
+import { ref } from 'vue';
+
 import { Page, useVbenModal } from '@vben/common-ui';
 
 import { message, Tag } from 'ant-design-vue';
@@ -12,10 +14,12 @@ import {
   cancelApproveSalesReturn,
   deleteSalesReturn,
   getSalesReturnPage,
+  getSalesReturnPrintPreview,
 } from '#/api/sales/sales-return';
 import { $t } from '#/locales';
 
 import { getStatusTag, useGridColumns, useGridFormSchema } from './data';
+import DeliveryNotePreviewModal from '../sales-delivery/modules/delivery-note-preview-modal.vue';
 import Form from './modules/form.vue';
 
 /** 销售模块销售退货列表 */
@@ -26,6 +30,9 @@ const [FormModal, formModalApi] = useVbenModal({
   destroyOnClose: true,
   fullscreen: true,
 });
+
+const previewOpen = ref(false);
+const previewReturnId = ref<number>();
 
 /** 刷新表格 */
 function handleRefresh() {
@@ -92,6 +99,11 @@ async function handleCancelApprove(row: SalesSalesReturnApi.SalesReturn) {
   }
 }
 
+function handlePrintPreview(row: SalesSalesReturnApi.SalesReturn) {
+  previewReturnId.value = row.id;
+  previewOpen.value = true;
+}
+
 let currentSearchValues: Record<string, any> = {};
 
 const [Grid, gridApi] = useVbenVxeGrid({
@@ -131,6 +143,13 @@ const [Grid, gridApi] = useVbenVxeGrid({
 <template>
   <Page auto-content-height>
     <FormModal @success="handleRefresh" />
+    <DeliveryNotePreviewModal
+      v-model:open="previewOpen"
+      :delivery-id="previewReturnId"
+      :load-preview-api="getSalesReturnPrintPreview"
+      :mark-previewed="false"
+      title="退货单预览"
+    />
     <Grid table-title="销售退货列表">
       <template #toolbar-tools>
         <TableAction
@@ -176,6 +195,14 @@ const [Grid, gridApi] = useVbenVxeGrid({
             },
           ]"
           :drop-down-actions="[
+            {
+              label: '打印预览',
+              type: 'link',
+              icon: ACTION_ICON.VIEW,
+              auth: ['sales:sales-return:query'],
+              ifShow: () => row.status === 1,
+              onClick: handlePrintPreview.bind(null, row),
+            },
             {
               label: '取消审核',
               type: 'link',
